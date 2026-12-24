@@ -1,6 +1,7 @@
 import { NRC_DESIGN, type NrcDesign } from './closures';
 import { seededRandom } from './solver';
 import { Grid3, prefix3, type Modes3 } from './spectral3';
+import { localSpeed } from './speedlaw';
 
 // Incompressible Navier–Stokes on the 2π-periodic cube, in rotational form,
 //   ∂u/∂t = u × ω − ∇P + ν∇²u − (χ/η)u + F x̂ − D u,   ∇·u = 0,
@@ -367,6 +368,10 @@ export class CascadeClosure3 implements Closure3 {
   /** Cascade speed at the cutoff, an inverse time. */
   speed = 0;
   readonly steps = { measured: 0, floor: 0, ceiling: 0 };
+  /** Both estimates of the speed at the cutoff, whichever one is in use, and the spectral slope. */
+  readonly estimates = { flux: 0, local: 0, slope: 0 };
+  private exponent = 2 / 3;
+  private readonly shells: Float64Array;
   private readonly design: NrcDesign;
   private readonly profile: Float64Array;
   private readonly rate: Float64Array;
@@ -376,7 +381,8 @@ export class CascadeClosure3 implements Closure3 {
   private flux = NaN;
   private density = NaN;
 
-  constructor(modes: Modes3, design: Partial<NrcDesign> = {}) {
+  /** With `observe` the closure only measures: it never damps. */
+  constructor(modes: Modes3, design: Partial<NrcDesign> = {}, private readonly observe = false) {
     this.design = { ...NRC_DESIGN, ...design };
     const K = modes.K;
     this.first = Math.max(1, Math.round(this.design.window[0] * K));
@@ -384,6 +390,7 @@ export class CascadeClosure3 implements Closure3 {
     this.shellEnd = Array.from({ length: this.last + 1 }, (_, k) => prefix3(modes, k));
     this.profile = modes.k2.map((k2) => (k2 / (K * K)) ** this.design.order);
     this.rate = new Float64Array(modes.count);
+    this.shells = new Float64Array(this.last + 1).fill(NaN);
   }
 
   prepare(solver: Solver3, dt: number) {
@@ -394,13 +401,15 @@ export class CascadeClosure3 implements Closure3 {
     let flux = 0;
     let density = 0;
     let m = 0;
+    const energies = new Float64Array(last + 1);
     for (let k = 1; k <= last; k++) {
       const from = m;
       for (; m < shellEnd[k]; m++) gained += transfer[m];
       if (k < first) continue;
       // Energy per unit ln k, scaled so that flux / density is the speed at the cutoff.
+      energies[k] = moments3(state, modes, m, from).energy;
       flux -= gained;
-      density += (k - 0.5) * moments3(state, modes, m, from).energy * (k / K) ** (2 / 3);
+      density += (k - 0.5) * energies[k] * (k / K) ** (2 / 3);
     }
     const rms = Math.sqrt(2 * moments3(state, modes).enstrophy);
     if (!(rms > 0)) {
@@ -415,12 +424,30 @@ export class CascadeClosure3 implements Closure3 {
       this.flux += a * (flux - this.flux);
       this.density += a * (density - this.density);
     }
-    const measured = this.density > 0 ? this.flux / this.density : 0;
+    let measured = this.density > 0 ? this.flux / this.density : 0;
+    this.estimates.flux = measured;
+    {
+      const a = Number.isNaN(this.shells[first]) ? 1 : 1 - Math.exp((-dt * rms) / design.memory);
+      const centres: number[] = [];
+      const content: number[] = [];
+      for (let k = first; k <= last; k++) {
+        this.shells[k] = Number.isNaN(this.shells[k]) ? energies[k] : this.shells[k] + a * (energies[k] - this.shells[k]);
+        centres.push(k - 0.5);
+        content.push(this.shells[k]);
+      }
+      const estimate = localSpeed(centres, content, K, design.kappa);
+      this.estimates.local = estimate ? estimate.speed : 0;
+      this.estimates.slope = estimate ? estimate.slope : 0;
+      if (design.estimator === 'local') {
+        measured = this.estimates.local;
+        this.exponent = estimate ? estimate.exponent : 2 / 3;
+      }
+    }
     const low = design.floor * rms;
     const high = design.ceiling * rms;
     this.speed = Math.min(Math.max(measured, low), high);
     this.steps[measured < low ? 'floor' : measured > high ? 'ceiling' : 'measured']++;
-    const r0 = (design.order - 1 / 3) * this.speed * design.attenuation;
+    const r0 = this.observe ? 0 : (design.order - (design.estimator === 'local' ? this.exponent : 2 / 3) / 2) * this.speed * design.attenuation;
     for (m = 0; m < this.rate.length; m++) this.rate[m] = r0 * this.profile[m];
   }
 

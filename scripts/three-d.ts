@@ -8,7 +8,8 @@
 //   les <n> <closure>…      coarse runs from the reference's initial state, scored against it
 //   tgv <n> <closure>       Taylor–Green vortex at Re = 1600
 //
-// A closure is `none`, `adaptive` or `fixed:<order>:<rate at the cutoff>`.
+// A closure is `none`, `adaptive` (flux-measured speed), `local` (speed from the spectrum
+// alone), `observe` (measures both speeds, damps nothing) or `fixed:<order>:<rate at the cutoff>`.
 // TERRAIN_CASE=rough selects the flow over the hill with half the viscosity.
 // Every command prints one JSON object per result on stdout.
 import assert from 'node:assert/strict';
@@ -32,7 +33,10 @@ const emit = (result: object) => console.log(JSON.stringify(result));
 function closureFor(spec: string, K: number): Closure3 | null {
   const [kind, order, rate] = spec.split(':');
   if (kind === 'none') return null;
-  if (kind === 'adaptive') return new CascadeClosure3(modes3(K));
+  // `adaptive:<ln(1/R)>` changes the transmission of the absorbing layer; the default is the 2-D value 4.
+  if (kind === 'adaptive') return new CascadeClosure3(modes3(K), order ? { attenuation: Number(order) } : {});
+  if (kind === 'local') return new CascadeClosure3(modes3(K), { estimator: 'local' });
+  if (kind === 'observe') return new CascadeClosure3(modes3(K), {}, true);
   if (kind === 'fixed' && Number(order) > 0 && Number(rate) > 0) return new FixedClosure3(modes3(K), Number(order), Number(rate));
   throw new Error(`Unknown closure "${spec}"`);
 }
@@ -146,13 +150,13 @@ function taylorGreen(n: number, spec: string) {
     }
   }
   solver.loadPhysical(u);
-  const series: (ReturnType<typeof budget> & { floor: number })[] = [];
+  const series: (ReturnType<typeof budget> & { floor: number; estimates?: { flux: number; local: number; slope: number } })[] = [];
   for (let t = 0; t <= 40; t++) {
     if (t > 0) solver.advance(0.25, 2, 0.04);
     solver.measure();
     // Steps so far on which the adaptive closure sat at its lower bound.
-    const adaptive = solver.closure instanceof CascadeClosure3 ? solver.closure.steps : null;
-    series.push({ ...budget(solver), floor: adaptive ? adaptive.floor : 0 });
+    const cascade = solver.closure instanceof CascadeClosure3 ? solver.closure : null;
+    series.push({ ...budget(solver), floor: cascade ? cascade.steps.floor : 0, ...(cascade ? { estimates: { ...cascade.estimates } } : {}) });
     if (t % 4 === 0) log(`tgv ${n} ${spec} t=${solver.time.toFixed(2)} E=${series[t].energy.toFixed(5)} dissipation=${(series[t].viscous + series[t].closure).toExponential(3)}`);
   }
   const closure = solver.closure;

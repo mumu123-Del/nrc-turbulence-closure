@@ -1,4 +1,5 @@
 import { SpectralGrid, exchange, modeTable, prefixCount, type ModeTable } from './spectral';
+import { KAPPA, localSpeed } from './speedlaw';
 import { forcingField, type Closure, type FlowConfig } from './solver';
 
 /**
@@ -24,6 +25,14 @@ export const NRC_DESIGN = {
    * the measurement divides rounding noise by almost nothing.
    */
   ceiling: 0.5,
+  /**
+   * How the cascade speed is obtained. 'flux' measures the enstrophy flux and
+   * content (the original rule). 'local' uses s = κ·√(K³E(K)) from the spectrum
+   * alone, with the layer strength r0 = (p − γ/2)·s·ln(1/R), see speedlaw.ts.
+   */
+  estimator: 'flux' as 'flux' | 'local',
+  /** κ of the local estimator, s = κ·ω_K. */
+  kappa: KAPPA,
 };
 
 export type NrcDesign = typeof NRC_DESIGN;
@@ -51,6 +60,10 @@ export class NonReflectingClosure implements Closure {
   private readonly last: number;
   private flux = NaN;
   private density = NaN;
+  private readonly shells: Float64Array;
+  private exponent = 0;
+  /** Both estimates of the speed, the one that is not used included, for diagnosis. */
+  readonly estimates = { flux: 0, local: 0, slope: 0 };
 
   constructor(K: number, design: Partial<NrcDesign> = {}) {
     this.table = modeTable(K);
@@ -61,6 +74,7 @@ export class NonReflectingClosure implements Closure {
     this.shellEnd = Array.from({ length: this.last + 1 }, (_, k) => prefixCount(this.table, k));
     this.profile = this.table.k2.map((k2) => (k2 / (K * K)) ** order);
     this.rate = new Float64Array(this.table.count);
+    this.shells = new Float64Array(this.last + 1).fill(NaN);
   }
 
   prepare(w: Float64Array, jac: Float64Array, dt: number) {
@@ -71,12 +85,17 @@ export class NonReflectingClosure implements Closure {
     let flux = 0;
     let density = 0;
     let m = 0;
+    const energies = new Float64Array(last + 1);
     for (let k = 1; k <= last; k++) {
       let shell = 0;
+      let kinetic = 0;
       for (; m < shellEnd[k]; m++) {
+        const z = w[2 * m] * w[2 * m] + w[2 * m + 1] * w[2 * m + 1];
         transfer += 2 * (w[2 * m] * jac[2 * m] + w[2 * m + 1] * jac[2 * m + 1]);
-        shell += w[2 * m] * w[2 * m] + w[2 * m + 1] * w[2 * m + 1];
+        shell += z;
+        kinetic += z / k2[m];
       }
+      energies[k] = kinetic;
       if (k >= first) {
         flux += transfer;
         density += (k - 0.5) * shell;
@@ -103,12 +122,29 @@ export class NonReflectingClosure implements Closure {
       this.flux += a * (flux - this.flux);
       this.density += a * (density - this.density);
     }
-    const measured = this.density > 0 ? this.flux / this.density : 0;
+    let measured = this.density > 0 ? this.flux / this.density : 0;
+    this.estimates.flux = measured;
+    {
+      // Shell energies, smoothed like the flux, for the spectrum-only estimate.
+      const a = Number.isNaN(this.shells[first]) ? 1 : 1 - Math.exp((-dt * rms) / design.memory);
+      const centres: number[] = [];
+      const content: number[] = [];
+      for (let k = first; k <= last; k++) {
+        this.shells[k] = Number.isNaN(this.shells[k]) ? energies[k] : this.shells[k] + a * (energies[k] - this.shells[k]);
+        centres.push(k - 0.5);
+        content.push(this.shells[k]);
+      }
+      const estimate = localSpeed(centres, content, this.table.K, design.kappa);
+      this.estimates.local = estimate ? estimate.speed : 0;
+      this.estimates.slope = estimate ? estimate.slope : 0;
+      this.exponent = design.estimator === 'local' && estimate ? estimate.exponent : 0;
+      if (design.estimator === 'local') measured = this.estimates.local;
+    }
     const low = design.floor * rms;
     const high = design.ceiling * rms;
     this.speed = Math.min(Math.max(measured, low), high);
     this.steps[measured < low ? 'floor' : measured > high ? 'ceiling' : 'measured']++;
-    const r0 = design.order * this.speed * design.attenuation;
+    const r0 = (design.order - this.exponent / 2) * this.speed * design.attenuation;
     const returned = drained / enstrophy;
     for (m = 0; m < count; m++) rate[m] = r0 * (profile[m] - returned * k2[m]);
   }

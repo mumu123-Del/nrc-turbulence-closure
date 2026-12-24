@@ -1,6 +1,7 @@
 // node --import tsx scripts/turbulence-regression.ts
 import assert from 'node:assert/strict';
 import { FluxBalanceClosure } from '../src/lib/turbulence/afsc';
+import { KAPPA, localSpeed } from '../src/lib/turbulence/speedlaw';
 import { DualBalanceClosure, JansenHeldClosure, NRC_DESIGN, NonReflectingClosure } from '../src/lib/turbulence/closures';
 import { compare, horizon } from '../src/lib/turbulence/experiments';
 import { VorticitySolver, forcingField, randomVorticity, seededRandom, type FlowConfig } from '../src/lib/turbulence/solver';
@@ -241,6 +242,28 @@ assert.equal(horizon([1, 0.95, 0.93], 0.5, 0.9), 1);
   assert.ok(solver.isFinite() && end.enstrophy < start.enstrophy && end.energy <= start.energy);
   assert.ok(closure.order >= FluxBalanceClosure.MIN_ORDER && closure.order <= FluxBalanceClosure.MAX_ORDER);
   assert.ok(closure.damping().every((rate) => rate >= 0));
+}
+
+{
+  // The spectrum-only speed: exact on a power law, in any slope.
+  const K = 42;
+  const centres = Array.from({ length: 10 }, (_, i) => 23 + 0.9 * i);
+  for (const n of [3, 5 / 3, 2.5]) {
+    const found = localSpeed(centres, centres.map((k) => 1.5 * k ** -n), K)!;
+    assert.ok(Math.abs(found.slope - n) < 1e-9 && Math.abs(found.exponent - (3 - n) / 2) < 1e-9);
+    assert.ok(Math.abs(found.omega - Math.sqrt(1.5 * K ** (3 - n))) < 1e-9 && Math.abs(found.speed - KAPPA * found.omega) < 1e-12);
+  }
+  assert.equal(localSpeed([1, 2], [1, 1], K), null);
+  // With it, NRC still conserves the resolved energy of a decaying flow and drains enstrophy.
+  const flow: FlowConfig = { viscosity: 0, drag: 0, beta: 0, forcing: null };
+  const closure = new NonReflectingClosure(31, { estimator: 'local' });
+  const solver = new VorticitySolver({ flow, K: 31, n: 64, closure });
+  solver.setState(randomVorticity(11, 31, 5, 0.5));
+  const start = invariants(solver.state, solver.table);
+  solver.advance(5);
+  const end = invariants(solver.state, solver.table);
+  assert.ok(solver.isFinite() && end.enstrophy < start.enstrophy && Math.abs(end.energy / start.energy - 1) < 0.02);
+  assert.ok(closure.estimates.local > 0 && closure.estimates.flux > 0);
 }
 
 console.log('turbulence regression passed');
