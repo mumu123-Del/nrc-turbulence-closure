@@ -1,0 +1,5 @@
+{"d":2,"n":32,"initialWavenumber":3,"time":0.3,"initialEnergy":0.4999999999999999,"energy":{"mine":0.4847120002381104,"linear":0.4847123486888209},"solverVersusSolver":0.00016300504260873685,"solverVersusLinear":0.20841698331587785}
+{"d":3,"n":32,"initialWavenumber":3,"time":0.3,"initialEnergy":0.4999999999999997,"energy":{"mine":0.48274408660848883,"linear":0.48318659350615834},"solverVersusSolver":0.0019153071619302058,"solverVersusLinear":0.3015911374084301}
+{"d":3,"n":16,"initialWavenumber":2,"time":0.3,"initialEnergy":0.49999999999999994,"energy":{"mine":0.49288948489470125,"linear":0.4929590295663649},"solverVersusSolver":0.0023620042741617554,"solverVersusLinear":0.180289735689113}
+{"d":4,"n":16,"initialWavenumber":2,"time":0.3,"initialEnergy":0.5000000000000004,"energy":{"mine":0.49208989476308257,"linear":0.49215695068337506},"solverVersusSolver":0.003113761975987772,"solverVersusLinear":0.19942943254322984}
+{"d":3,"n":16,"initialWavenumber":3,"time":0.3,"initialEnergy":0.4999999999999997,"energy":{"mine":0.4828204908352533,"linear":0.4831865935061583},"solverVersusSolver":0.06781138770331509,"solverVersusLinear":0.2975204394487002}

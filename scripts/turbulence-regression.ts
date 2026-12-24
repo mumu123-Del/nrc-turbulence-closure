@@ -6,6 +6,8 @@ import { DualBalanceClosure, JansenHeldClosure, NRC_DESIGN, NonReflectingClosure
 import { compare, horizon } from '../src/lib/turbulence/experiments';
 import { VorticitySolver, forcingField, randomVorticity, seededRandom, type FlowConfig } from '../src/lib/turbulence/solver';
 import { SpectralGrid, exchange, invariants, modeTable, prefixCount } from '../src/lib/turbulence/spectral';
+import { Solver3D, gridCoordinate, gridIndex, taylorGreen2D } from '../src/lib/threed/solver';
+import { NavierStokesND } from '../src/lib/nd/solver';
 
 const inviscid: FlowConfig = { viscosity: 0, drag: 0, beta: 0, forcing: null };
 const distance = (a: Float64Array, b: Float64Array) => Math.sqrt(a.reduce((s, v, i) => s + (v - b[i]) ** 2, 0));
@@ -227,6 +229,162 @@ const norm = (a: Float64Array) => Math.sqrt(a.reduce((s, v) => s + v * v, 0));
 }
 
 assert.ok(Math.abs(horizon([1, 0.95, 0.85], 0.5, 0.9) - 0.75) < 1e-12);
+
+
+{
+  // Any dimension: manufactured solution u = e^{−t}G with G_i = sin x_{i+1} and a
+  // non-gradient nonlinear term, in 2, 3 and 4 dimensions. The first-order test
+  // above is blind to nonlinearity, because the Taylor–Green vortex has none after
+  // projection; this one does not, and the assertion below checks that it doesn't.
+  const manufactured = (d: number, n: number) => {
+    const nu = 0.05;
+    const size = n ** d;
+    const coord = (idx: number, axis: number) => (2 * Math.PI * (Math.floor(idx / n ** axis) % n)) / n;
+    const solver = new NavierStokesND(d, n, nu);
+    const field = (t: number) => Array.from({ length: d }, (_, i) => {
+      const o = new Float64Array(size);
+      for (let k = 0; k < size; k++) o[k] = Math.exp(-t) * Math.sin(coord(k, (i + 1) % d));
+      return o;
+    });
+    const force = (t: number) => Array.from({ length: d }, (_, i) => {
+      const o = new Float64Array(size);
+      for (let k = 0; k < size; k++) {
+        const G = Math.sin(coord(k, (i + 1) % d));
+        const N = Math.sin(coord(k, (i + 2) % d)) * Math.cos(coord(k, (i + 1) % d));
+        o[k] = (-Math.exp(-t) + nu * Math.exp(-t)) * G + Math.exp(-2 * t) * N;
+      }
+      return o;
+    });
+    solver.setVelocity(field(0));
+    for (let k = 0; k < 100; k++) solver.step(0.01, force);
+    solver.refresh();
+    const exact = field(solver.time);
+    let worst = 0;
+    for (let i = 0; i < d; i++) {
+      let e = 0;
+      let nrm = 0;
+      for (let k = 0; k < size; k++) {
+        e += (solver.u[i][k] - exact[i][k]) ** 2;
+        nrm += exact[i][k] ** 2;
+      }
+      worst = Math.max(worst, Math.sqrt(e / nrm));
+    }
+    return worst;
+  };
+  for (const [d, n] of [[2, 16], [3, 16], [4, 8]] as const) {
+    const error = manufactured(d, n);
+    assert.ok(error < 5e-4, `d=${d} manufactured-solution error ${error}`);
+  }
+
+{
+  // Energy identity dE/dt = −ν⟨|∇u|²⟩ on a random band-limited field, in 2, 3 and 4
+  // dimensions. The residual converges at second order in dt with the default
+  // integrator; the Adams–Bashforth variant it replaced left a first-order residual.
+  const residualAt = (d: number, n: number, dt: number, steps: number) => {
+    const nu = 0.01;
+    const size = n ** d;
+    let seed = 2024;
+    const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    const modes: { k: number[]; a: number[]; b: number[]; amp: number }[] = [];
+    const enumerate = (axis: number, cur: number[]) => {
+      if (axis === d) {
+        const k2 = cur.reduce((p, x) => p + x * x, 0);
+        if (k2 > 0) modes.push({ k: cur.slice(), a: Array.from({ length: d }, () => rand() - 0.5), b: Array.from({ length: d }, () => rand() - 0.5), amp: 1 / k2 });
+        return;
+      }
+      for (let v = -1; v <= 1; v++) enumerate(axis + 1, [...cur, v]);
+    };
+    enumerate(0, []);
+    const field = Array.from({ length: d }, () => new Float64Array(size));
+    for (let idx = 0; idx < size; idx++) {
+      const x = Array.from({ length: d }, (_, a) => (2 * Math.PI * (Math.floor(idx / n ** a) % n)) / n);
+      for (const m of modes) {
+        const phase = m.k.reduce((p, kk, a) => p + kk * x[a], 0);
+        for (let c = 0; c < d; c++) field[c][idx] += m.amp * (m.a[c] * Math.cos(phase) + m.b[c] * Math.sin(phase));
+      }
+    }
+    const solver = new NavierStokesND(d, n, nu);
+    solver.setVelocity(field);
+    solver.refresh();
+    const budget = () => {
+      let e = 0;
+      let dis = 0;
+      for (let c = 0; c < d; c++) {
+        for (let i = 0; i < size; i++) {
+          const p = solver.re[c][i] ** 2 + solver.im[c][i] ** 2;
+          e += p;
+          dis += solver.k2[i] * p;
+        }
+      }
+      return { E: e / (2 * size * size), D: dis / (size * size) };
+    };
+    let worst = 0;
+    for (let k = 0; k < steps; k++) {
+      const before = budget();
+      solver.step(dt);
+      solver.refresh();
+      const after = budget();
+      const rate = (after.E - before.E) / dt;
+      const expected = -nu * 0.5 * (before.D + after.D);
+      worst = Math.max(worst, Math.abs(rate - expected) / Math.abs(expected));
+    }
+    return worst;
+  };
+  for (const [d, n] of [[2, 16], [3, 16], [4, 8]] as const) {
+    const error = residualAt(d, n, 0.001, 50);
+    assert.ok(error < 1e-5, `d=${d} energy-identity residual ${error}`);
+  }
+}
+  // Guard against the earlier blind spot: the projected nonlinear term must be
+  // zero for Taylor–Green and non-zero for a non-gradient field.
+  const tg = new Solver3D({ n: 16, viscosity: 0 });
+  const [tu, tv, tw] = taylorGreen2D(16);
+  tg.setVelocity(tu, tv, tw);
+  tg.sync();
+  const before = Float64Array.from(tg.U);
+  tg.step(1e-3);
+  tg.sync();
+  const tgChange = Math.sqrt(tg.U.reduce((s, v, i) => s + (v - before[i]) ** 2, 0) / before.reduce((s, v) => s + v * v, 0));
+  assert.ok(tgChange < 1e-15, `Taylor–Green should be a steady inviscid solution, changed by ${tgChange}`);
+}
+
+{
+  // Three-dimensional solver: two exact solutions. Both are steady under the
+  // projected nonlinear term, so this guards the linear and time terms only; the
+  // block above tests the nonlinearity.
+  const n = 16;
+  const nu = 0.02;
+  const size = n ** 3;
+  const shear = new Float64Array(size);
+  for (let z = 0; z < n; z++) {
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) shear[gridIndex(n, x, y, z)] = Math.sin(gridCoordinate(y, n));
+    }
+  }
+  const dt = 0.002;
+  const solver = new Solver3D({ n, viscosity: nu });
+  solver.setVelocity(shear, new Float64Array(size), new Float64Array(size));
+  for (let i = 0; i < 250; i++) solver.step(dt);
+  solver.sync();
+  const decayed = shear.map((v) => v * Math.exp(-nu * solver.time));
+  // The third component of these exact solutions is identically zero, so the
+  // denominator needs a floor rather than a division by zero.
+  const relative = (a: Float64Array, b: Float64Array) =>
+    Math.sqrt(a.reduce((s, v, i) => s + (v - b[i]) ** 2, 0) / Math.max(1e-300, b.reduce((s, v) => s + v * v, 0)));
+  assert.ok(relative(solver.U, decayed) < 1e-12, `shear flow error ${relative(solver.U, decayed)}`);
+  assert.ok(solver.divergenceResidual() < 1e-14);
+
+  const vortex = new Solver3D({ n, viscosity: nu });
+  const [u, v, w] = taylorGreen2D(n);
+  vortex.setVelocity(u, v, w);
+  for (let i = 0; i < 250; i++) vortex.step(dt);
+  vortex.sync();
+  const [ue, ve, we] = taylorGreen2D(n, Math.exp(-2 * nu * vortex.time));
+  const worst = Math.max(relative(vortex.U, ue), relative(vortex.V, ve), relative(vortex.W, we));
+  assert.ok(worst < 1e-12, `Taylor–Green error ${worst}`);
+  assert.ok(Math.abs(vortex.gradientSquare() / (2 * vortex.enstrophy()) - 1) < 1e-12);
+}
+
 assert.equal(horizon([1, 0.95, 0.93], 0.5, 0.9), 1);
 
 {

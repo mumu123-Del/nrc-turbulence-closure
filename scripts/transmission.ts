@@ -89,6 +89,8 @@ const jac = new Float64Array(solver.state.length);
 const first = Math.round(0.6 * K);
 const measured = new Float64Array(K + 1);
 const predicted = new Float64Array(K + 1);
+// Flux over content per unit ln k: the speed that the transport model assumes to be constant.
+const effective = new Float64Array(K + 1);
 let samples = 0;
 for (let t = 0.25; t <= 50; t += 0.25) {
   solver.advance(0.25);
@@ -111,9 +113,10 @@ for (let t = 0.25; t <= 50; t += 0.25) {
     if (j > first) chain *= Math.exp((-2 * (weight[j] > 0 ? drain[j] / weight[j] : 0) * Math.log(j / (j - 1))) / closure.speed);
     measured[j] += flux[j] / flux[first];
     predicted[j] += chain;
+    effective[j] += weight[j] > 0 ? flux[j] / (j * weight[j]) / closure.speed : 0;
   }
   samples++;
 }
 const rows = [];
-for (let j = first; j <= K; j += j < K - 6 ? 3 : 1) rows.push({ k: j, fraction: j / K, measured: measured[j] / samples, predicted: predicted[j] / samples });
+for (let j = first; j <= K; j += j < K - 6 ? 3 : 1) rows.push({ k: j, fraction: j / K, measured: measured[j] / samples, predicted: predicted[j] / samples, effectiveSpeed: effective[j] / samples });
 console.log(JSON.stringify({ case: 'transmission', dimension: 2, K, estimator, samples, designed: Math.exp(-4), rows }));

@@ -290,6 +290,143 @@ export class DualBalanceClosure implements Closure {
   }
 }
 
+/**
+ * Fixed fractional dissipation D(k) = A·k^2α, replacing molecular viscosity.
+ * This is the artificial-viscosity control: A and α never change.
+ */
+export class FractionalClosure implements Closure {
+  readonly id = 'fractional';
+  private readonly rate: Float64Array;
+
+  constructor(K: number, viscosity: number, readonly amplitude: number, readonly order: number) {
+    this.rate = modeTable(K).k2.map((k2) => amplitude * k2 ** order - viscosity * k2);
+  }
+
+  damping() {
+    return this.rate;
+  }
+}
+
+export interface FluxBalanceOptions {
+  /** Wavenumber of the forcing; the cascade range starts above it. */
+  forcing: number;
+  /** Cascading-invariant spectrum is sampled over [low·forcing, high·K]. */
+  low?: number;
+  high?: number;
+  /** Averaging time of the flux measurement in units of 1/ω_rms. */
+  memory?: number;
+  /** Return the removed energy as negative viscosity, as NRC does. */
+  returnEnergy?: boolean;
+}
+
+/**
+ * Flux-balanced fractional closure. Same operator family as AFSC, D(k) = A·k^2α,
+ * but both parameters come from the nonlinear interscale flux instead of the
+ * steady budgets, which makes the closure predictive rather than self-consistent.
+ *
+ * Let Z(k) be the enstrophy in shell k and Π_Z(k) the outward enstrophy flux
+ * through k, both measurable from the resolved field and J(ψ, ω). Fractional
+ * dissipation removes 2A k^2α Z(k) per unit ln k. Two requirements fix both
+ * parameters:
+ *
+ *   locality   2A k^2α Z(k) independent of k, so with Z ∝ k^−q:  α = q/2
+ *   level      its mean over the cascade range equals the measured flux η
+ *
+ * A k^−3 enstrophy cascade (q = 1) therefore gives α = 1/2, and a k^−5/3 energy
+ * cascade in three dimensions (q = 5/3) gives α = 5/6; neither is an input.
+ */
+export class FluxBalancedClosure implements Closure {
+  readonly id = 'flux-balanced';
+  /** Fitted spectral exponent q of the cascading invariant. */
+  exponent = 0;
+  order = 2;
+  amplitude = 1e-3;
+  /** Measured outward enstrophy flux. */
+  flux = 0;
+  private readonly table: ModeTable;
+  private readonly rate: Float64Array;
+  private readonly options: Required<FluxBalanceOptions>;
+  private readonly low: number;
+  private readonly high: number;
+  private smoothed = NaN;
+
+  constructor(K: number, private readonly viscosity: number, options: FluxBalanceOptions) {
+    this.table = modeTable(K);
+    this.options = { low: 2, high: 1 / 3, memory: 4, returnEnergy: false, ...options };
+    this.low = Math.max(2, Math.round(this.options.low * options.forcing));
+    this.high = Math.max(this.low + 2, Math.min(K - 1, Math.round(this.options.high * K)));
+    this.rate = new Float64Array(this.table.count);
+  }
+
+  prepare(w: Float64Array, jac: Float64Array, dt: number) {
+    const { table, low, high, options } = this;
+    const shells = Math.floor(table.K) + 1;
+    const density = new Float64Array(shells);
+    const transfer = new Float64Array(shells);
+    for (let m = 0; m < table.count; m++) {
+      const shell = Math.ceil(Math.sqrt(table.k2[m]) - 1e-9);
+      const z = w[2 * m] * w[2 * m] + w[2 * m + 1] * w[2 * m + 1];
+      density[shell] += z;
+      transfer[shell] += 2 * (w[2 * m] * jac[2 * m] + w[2 * m + 1] * jac[2 * m + 1]);
+    }
+    // Outward flux through k, then a least-squares slope of ln Z against ln k.
+    let flux = 0;
+    let count = 0;
+    let sx = 0;
+    let sy = 0;
+    let sxx = 0;
+    let sxy = 0;
+    let sum = 0;
+    let enstrophy = 0;
+    for (let k = 1; k < shells; k++) {
+      flux -= transfer[k];
+      enstrophy += density[k];
+      if (k < low || k > high || !(density[k] > 0)) continue;
+      const x = Math.log(k);
+      const y = Math.log(density[k]);
+      count++;
+      sx += x;
+      sy += y;
+      sxx += x * x;
+      sxy += x * y;
+      sum += flux;
+    }
+    if (count < 3 || !(enstrophy > 0)) return;
+    const slope = (count * sxy - sx * sy) / (count * sxx - sx * sx);
+    const eta = Math.max(0, sum / count);
+    const rms = Math.sqrt(2 * enstrophy);
+    if (Number.isNaN(this.smoothed)) this.smoothed = eta;
+    else this.smoothed += (1 - Math.exp((-dt * rms) / options.memory)) * (eta - this.smoothed);
+    this.flux = this.smoothed;
+    this.exponent = -slope;
+    this.order = Math.min(4, Math.max(0.5, this.exponent / 2));
+    // Mean of k^2α Z over the range, so that 2A·mean equals the measured flux.
+    let momentSum = 0;
+    for (let k = low; k <= high; k++) momentSum += k ** (2 * this.order) * density[k];
+    if (!(momentSum > 0)) return;
+    this.amplitude = this.flux / (2 * (momentSum / count));
+    const { k2 } = table;
+    let returned = 0;
+    if (options.returnEnergy) {
+      let drained = 0;
+      let total = 0;
+      for (let m = 0; m < table.count; m++) {
+        const z = w[2 * m] * w[2 * m] + w[2 * m + 1] * w[2 * m + 1];
+        drained += (this.amplitude * k2[m] ** this.order * z) / k2[m];
+        total += z;
+      }
+      returned = total > 0 ? drained / total : 0;
+    }
+    for (let m = 0; m < table.count; m++) {
+      this.rate[m] = this.amplitude * k2[m] ** this.order - returned * k2[m] - this.viscosity * k2[m];
+    }
+  }
+
+  damping() {
+    return this.rate;
+  }
+}
+
 /** Constant-rate k⁸ hyperviscosity; `rate` has to be tuned for every flow. */
 export class HyperviscosityClosure implements Closure {
   readonly id = 'hyperviscosity';
