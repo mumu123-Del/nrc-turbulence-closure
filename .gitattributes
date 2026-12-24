@@ -2,3 +2,4 @@
 # out of the language statistics.
 data/**/*.bin binary linguist-generated=true
 src/modules/turbulence/benchmark.json linguist-generated=true
+results/*.json linguist-generated=true

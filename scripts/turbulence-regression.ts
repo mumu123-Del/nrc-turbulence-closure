@@ -1,5 +1,6 @@
 // node --import tsx scripts/turbulence-regression.ts
 import assert from 'node:assert/strict';
+import { FluxBalanceClosure } from '../src/lib/turbulence/afsc';
 import { DualBalanceClosure, JansenHeldClosure, NRC_DESIGN, NonReflectingClosure } from '../src/lib/turbulence/closures';
 import { compare, horizon } from '../src/lib/turbulence/experiments';
 import { VorticitySolver, forcingField, randomVorticity, seededRandom, type FlowConfig } from '../src/lib/turbulence/solver';
@@ -226,5 +227,20 @@ const norm = (a: Float64Array) => Math.sqrt(a.reduce((s, v) => s + v * v, 0));
 
 assert.ok(Math.abs(horizon([1, 0.95, 0.85], 0.5, 0.9) - 0.75) < 1e-12);
 assert.equal(horizon([1, 0.95, 0.93], 0.5, 0.9), 1);
+
+{
+  // The flux-based AFSC needs no forcing: it keeps a decaying flow finite, drains
+  // enstrophy and stays inside its order bounds.
+  const flow: FlowConfig = { viscosity: 0, drag: 0, beta: 0, forcing: null };
+  const closure = new FluxBalanceClosure(31);
+  const solver = new VorticitySolver({ flow, K: 31, n: 64, closure });
+  solver.setState(randomVorticity(11, 31, 5, 0.5));
+  const start = invariants(solver.state, solver.table);
+  solver.advance(5);
+  const end = invariants(solver.state, solver.table);
+  assert.ok(solver.isFinite() && end.enstrophy < start.enstrophy && end.energy <= start.energy);
+  assert.ok(closure.order >= FluxBalanceClosure.MIN_ORDER && closure.order <= FluxBalanceClosure.MAX_ORDER);
+  assert.ok(closure.damping().every((rate) => rate >= 0));
+}
 
 console.log('turbulence regression passed');
