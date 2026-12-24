@@ -1,0 +1,11 @@
+/* Self-contained, so the lab looks the same whatever page hosts it. */
+.lab {
+  --spacing: 4px;
+  --lab-bg: #080d18;
+  --lab-panel: #0d1424;
+  --lab-hover: #1a2642;
+  --lab-border: #20304d;
+  --lab-border-strong: #2e436b;
+  --lab-text: #dce6f5;
+  color-scheme: dark;
+}

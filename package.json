@@ -1,0 +1,35 @@
+{
+  "name": "nrc-turbulence-closure",
+  "version": "0.1.0",
+  "scripts": {
+    "test": "node --import tsx scripts/turbulence-regression.ts",
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint . --max-warnings 0",
+    "typecheck": "next typegen && tsc --noEmit",
+    "benchmark": "node --import tsx scripts/turbulence-benchmark.ts"
+  },
+  "description": "无反射级串闭合（NRC）：二维湍流的免调参次网格闭合",
+  "engines": {
+    "node": ">=20.9"
+  },
+  "private": true,
+  "dependencies": {
+    "lucide-react": "1.89.0",
+    "next": "16.4.6",
+    "react": "19.2.6",
+    "react-dom": "19.2.6"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.1.17",
+    "@types/node": "22.19.15",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "eslint": "9.39.4",
+    "eslint-config-next": "16.4.6",
+    "tailwindcss": "4.1.17",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3"
+  }
+}
