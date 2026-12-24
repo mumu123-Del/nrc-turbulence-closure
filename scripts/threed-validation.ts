@@ -165,7 +165,7 @@ function temporalOrder(n: number) {
 }
 
 // --- wall benchmark: plane Poiseuille flow ----------------------------------
-function poiseuille(n: number, eta: number) {
+function poiseuille(n: number, eta: number, horizon = 12) {
   const nu = 0.05;
   const force = 1;
   const y0 = Math.PI * 0.5;
@@ -189,7 +189,7 @@ function poiseuille(n: number, eta: number) {
   }
   solver.setVelocity(start, new Float64Array(size), new Float64Array(size));
   let previous = -1;
-  while (solver.time < 12 && Math.abs(solver.energy() - previous) > 1e-10 * Math.max(1e-9, solver.energy())) {
+  while (solver.time < horizon && Math.abs(solver.energy() - previous) > 1e-10 * Math.max(1e-9, solver.energy())) {
     previous = solver.energy();
     solver.step(dt);
   }
@@ -227,12 +227,12 @@ function poiseuille(n: number, eta: number) {
     energyBalance: Math.abs(solver.forcingWork - 2 * nu * solver.enstrophy() - solver.penalisationWork) / solver.forcingWork,
   };
   console.log(`poiseuille n=${n} η=${eta}: profile error ${(100 * result.error).toFixed(2)}%, slip ${(100 * (slip / result.exactPeak)).toFixed(2)}% of the peak, steady balance ${result.energyBalance.toExponential(1)}`);
-  save(`poiseuille-${n}-${eta}`, result);
+  save(`poiseuille-${n}-${eta}-T${horizon}`, result);
   return result;
 }
 
 // --- terrain: flow over a Gaussian hill -------------------------------------
-function hill(n: number, height: number, eta: number) {
+function hill(n: number, height: number, eta: number, horizon = 12) {
   const nu = 0.02;
   const force = 0.5;
   const mask = bandLimitedMask(n, Math.floor(n / 3), hillMask(n, height, 1.0));
@@ -246,7 +246,7 @@ function hill(n: number, height: number, eta: number) {
   for (let i = 0; i < size; i++) if (mask[i] > 0) start[i] = 0;
   solver.setVelocity(start, new Float64Array(size), new Float64Array(size));
   let previous = -1;
-  while (solver.time < 12 && Math.abs(solver.energy() - previous) > 1e-9 * Math.max(1e-9, solver.energy())) {
+  while (solver.time < horizon && Math.abs(solver.energy() - previous) > 1e-9 * Math.max(1e-9, solver.energy())) {
     previous = solver.energy();
     solver.step(dt);
   }
@@ -286,7 +286,7 @@ function hill(n: number, height: number, eta: number) {
     spectrum: Array.from(solver.shellEnergy, (v) => Number(v.toPrecision(5))),
   };
   console.log(`hill n=${n} h=${height}: mean far-field ${meanFar.toFixed(3)}, perturbation ${perturbation.toFixed(3)} (ratio ${result.ratio.toFixed(3)}), speed inside the solid ${penetration.toExponential(1)}, steady balance ${result.energyBalance.toExponential(1)}`);
-  save(`hill-${n}-${height}`, result);
+  save(`hill-${n}-${height}-eta${eta}-T${horizon}`, result);
   return result;
 }
 
@@ -363,8 +363,8 @@ const [command, ...args] = process.argv.slice(2);
 if (command === 'fft') fft(Number(args[0] ?? 32));
 else if (command === 'exact') exact(Number(args[0] ?? 32));
 else if (command === 'order') temporalOrder(Number(args[0] ?? 16));
-else if (command === 'poiseuille') poiseuille(Number(args[0] ?? 32), Number(args[1] ?? 0.05));
-else if (command === 'hill') hill(Number(args[0] ?? 32), Number(args[1] ?? 0.8), Number(args[2] ?? 0.05));
+else if (command === 'poiseuille') poiseuille(Number(args[0] ?? 32), Number(args[1] ?? 0.05), Number(args[2] ?? 12));
+else if (command === 'hill') hill(Number(args[0] ?? 32), Number(args[1] ?? 0.8), Number(args[2] ?? 0.05), Number(args[3] ?? 12));
 else if (command === 'tgv') tgv(Number(args[0] ?? 32), Number(args[1] ?? 1600), args[2] ?? 'none', args[3] ? Number(args[3]) : undefined);
 else if (command === 'report') {
   for (const file of readdirSync(OUT).filter((f) => f.endsWith('.json')).sort()) {
