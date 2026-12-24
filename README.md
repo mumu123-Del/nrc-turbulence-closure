@@ -73,3 +73,4 @@ model.advance(1);
 | `scripts/turbulence-regression.ts` | 回归测试：守恒性、收敛性、命题与预报技巧 |
 | `scripts/turbulence-benchmark.ts` | 生成真值、评分、敏感性与稳定性分析 |
 | `docs/turbulence.md` | 推导、检验结果、限制与复现步骤 |
+| `data/dns/` | 检验用的直接数值模拟：初值与 512² 涡度记录 |

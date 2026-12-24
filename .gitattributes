@@ -1,0 +1,4 @@
+# The DNS records are machine-generated and large; keep them out of diffs and
+# out of the language statistics.
+data/**/*.bin binary linguist-generated=true
+src/modules/turbulence/benchmark.json linguist-generated=true

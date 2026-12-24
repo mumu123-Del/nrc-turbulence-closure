@@ -9,7 +9,7 @@
 //   sensitivity <flow>:<seeds> …   effect of changing the NRC design constants
 //   stability                      300 time units, with and without viscosity
 //
-// DNS records are cached in $TURBULENCE_DATA (default .turbulence).
+// DNS records live in $TURBULENCE_DATA (default data/dns, which is committed).
 import { fork } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -21,7 +21,7 @@ import { FLOWS, compare, horizon, spectralAmplitude, type FlowCase, type FlowId 
 import { VorticitySolver, randomVorticity, type Closure } from '../src/lib/turbulence/solver';
 import { energySpectrum, invariants, modeTable, prefixCount } from '../src/lib/turbulence/spectral';
 
-const DATA = process.env.TURBULENCE_DATA ?? '.turbulence';
+const DATA = process.env.TURBULENCE_DATA ?? 'data/dns';
 const OUTPUT = 'src/modules/turbulence/benchmark.json';
 const INTERVAL = 0.25;
 const RECORD = 10;

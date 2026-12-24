@@ -18,4 +18,6 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+      # Scores one flow against the DNS records committed in data/dns.
+      - run: npm run benchmark -- score decay:2
       - run: npm run build
