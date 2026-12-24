@@ -9,6 +9,7 @@
 //   tgv <n> <closure>       Taylor–Green vortex at Re = 1600
 //
 // A closure is `none`, `adaptive` or `fixed:<order>:<rate at the cutoff>`.
+// TERRAIN_CASE=rough selects the flow over the hill with half the viscosity.
 // Every command prints one JSON object per result on stdout.
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -21,8 +22,10 @@ import { modes3, prefix3 } from '../src/lib/turbulence/spectral3';
 
 const TAU = 2 * Math.PI;
 const TERRAIN: Terrain = { floor: 0.6, ceiling: TAU - 0.4, hill: { height: 1, width: 0.5, x: 2, y: Math.PI } };
-const CASE = { viscosity: 0.004, eta: 0.02, stream: 1, eddies: 0.5, seed: 1, span: 6, interval: 0.5, stored: 21 };
-const REFERENCE = 'data/3d/terrain-reference.bin';
+// TERRAIN_CASE=rough halves the viscosity of the default flow over the hill.
+const ROUGH = process.env.TERRAIN_CASE === 'rough';
+const CASE = { viscosity: ROUGH ? 0.002 : 0.004, eta: 0.02, stream: 1, eddies: 0.5, seed: 1, span: 6, interval: 0.5, stored: 21 };
+const REFERENCE = ROUGH ? 'data/3d/terrain-reference-rough.bin' : 'data/3d/terrain-reference.bin';
 const log = (text: string) => process.stderr.write(`${text}\n`);
 const emit = (result: object) => console.log(JSON.stringify(result));
 
@@ -118,7 +121,7 @@ function les(n: number, specs: string[]) {
     solver.measure();
     const closure = solver.closure;
     emit({
-      case: 'terrain', n, K, closure: spec, finite, rows,
+      case: 'terrain', viscosity: CASE.viscosity, n, K, closure: spec, finite, rows,
       drain: budget(solver),
       steps: closure instanceof CascadeClosure3 ? closure.steps : null,
       seconds: (performance.now() - began) / 1000,
