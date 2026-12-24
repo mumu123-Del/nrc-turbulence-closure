@@ -476,52 +476,52 @@ export class Solver3D {
     for (let k = 1; k < this.shellFlux.length; k++) this.shellFlux[k] += this.shellFlux[k - 1];
   }
 
-  /** û ← exp(−(νk² + r)dt)·(û + dt·(wa·A + wb·B)). */
-  private update(dt: number, A: Float64Array[], B: Float64Array[] | null, wa: number, wb: number) {
-    const rate = this.closure?.damping() ?? this.damping;
-    const state = [this.ur, this.ui, this.vr, this.vi, this.wr, this.wi];
-    for (let c = 0; c < 6; c++) {
-      const u = state[c];
-      const a = A[c];
-      const b = B ? B[c] : null;
-      for (let i = 0; i < u.length; i++) {
-        const decay = Math.exp(-(this.viscosity * this.k2[i] + rate[i]) * dt);
-        u[i] = decay * (u[i] + dt * (wa * a[i] + (b ? wb * b[i] : 0)));
-      }
-    }
-  }
-
-  private copy(into: Float64Array[], from: Float64Array[]) {
-    for (let c = 0; c < 6; c++) into[c].set(from[c]);
-  }
-
   /**
-   * One step of size dt. Viscosity and the subgrid term are integrated exactly;
-   * the rest uses Adams–Bashforth 2, started with a Heun step so that the local
-   * error is O(dt³) from the first step on.
+   * Exponential Heun (Hochbruck–Ostermann), second order and without history:
+   *   a  = e^{Lh}u + hφ₁(Lh)N(u)
+   *   u⁺ = e^{Lh}u + h[(φ₁ − φ₂)N(u) + φ₂N(a)]
+   * with L = −(νk² + r) per mode, φ₁(z) = (e^z − 1)/z, φ₂(z) = (e^z − 1 − z)/z².
+   * Two nonlinear evaluations per step. An Adams–Bashforth variant left a
+   * first-order residual in dE/dt = −ν⟨|∇u|²⟩; this scheme does not.
    */
-  step(dt: number) {
-    const { hatA, hatB, previous, saved } = this;
+  step(dt: number, forceAt: ((t: number) => [Float64Array, Float64Array, Float64Array]) | null = null) {
+    const { hatA, hatB, saved } = this;
     const state = [this.ur, this.ui, this.vr, this.vi, this.wr, this.wi];
-    if (!this.started) {
-      this.residual(hatA);
-      this.copy(previous, hatA);
-      this.copy(saved, state);
-      this.update(dt, hatA, null, 1, 0);
-      this.residual(hatB);
-      this.copy(state, saved);
-      this.update(dt, hatA, hatB, 0.5, 0.5);
-      this.closure?.prepare(this, dt);
-      this.started = true;
-    } else {
-      this.residual(hatA);
-      this.closure?.prepare(this, dt);
-      this.update(dt, hatA, previous, 1.5, -0.5);
-      this.copy(previous, hatA);
-    }
+    for (let c = 0; c < 6; c++) saved[c].set(state[c]);
+    // A time-dependent forcing must be supplied at both stage times.
+    if (forceAt) this.setForce(...forceAt(this.time));
+    this.residual(hatA);
+    this.closure?.prepare(this, dt);
+    const rate = this.closure?.damping() ?? this.damping;
+    this.exponentialStage(dt, rate, saved, hatA, hatA, 0);
+    this.stale = true;
+    if (forceAt) this.setForce(...forceAt(this.time + dt));
+    this.residual(hatB);
+    this.exponentialStage(dt, rate, saved, hatA, hatB, 1);
     this.stale = true;
     this.time += dt;
     this.steps++;
+  }
+
+  /**
+   * mode 0 is the predictor u ← e^{Lh}u⁰ + hφ₁N₁; mode 1 the corrector
+   * u ← e^{Lh}u⁰ + h[(φ₁−φ₂)N₁ + φ₂N₂].
+   */
+  private exponentialStage(dt: number, rate: Float64Array, base: Float64Array[], n1: Float64Array[], n2: Float64Array[], mode: 0 | 1) {
+    const state = [this.ur, this.ui, this.vr, this.vi, this.wr, this.wi];
+    for (let c = 0; c < 6; c++) {
+      const u = state[c];
+      const u0 = base[c];
+      const a = n1[c];
+      const b = n2[c];
+      for (let i = 0; i < u.length; i++) {
+        const z = -(this.viscosity * this.k2[i] + rate[i]) * dt;
+        const e = Math.exp(z);
+        const p1 = Math.abs(z) < 1e-6 ? 1 + z / 2 : (e - 1) / z;
+        const p2 = Math.abs(z) < 1e-4 ? 0.5 + z / 6 : (e - 1 - z) / (z * z);
+        u[i] = mode === 0 ? e * u0[i] + dt * p1 * a[i] : e * u0[i] + dt * ((p1 - p2) * a[i] + p2 * b[i]);
+      }
+    }
   }
 
   /** ½⟨|u|²⟩ from the grid, unambiguous about normalisation. */
@@ -655,6 +655,14 @@ export class FluxBalanced3D implements Closure3D {
       count++;
     }
     if (count < 3) return;
+    // Without a measurable inertial range the fit is noise: the flux and the
+    // range energy are both round-off, so their ratio is meaningless. Keep the
+    // previous dissipation rather than let a 10^-20 ratio clear the field.
+    let total = 0;
+    for (let k = 1; k < this.shells; k++) total += shellEnergy[k];
+    let inRange = 0;
+    for (let k = lo; k <= hi && k < this.shells; k++) inRange += shellEnergy[k];
+    if (!(inRange > 1e-8 * total) || !(shellFlux[hi] > 0)) return;
     const n = points.length;
     let sx = 0;
     let sy = 0;

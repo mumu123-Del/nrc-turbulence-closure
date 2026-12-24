@@ -304,15 +304,28 @@ function tgv(n: number, re: number, closureId: string, dtOverride?: number) {
   const dt = dtOverride ?? Math.min(0.4 / Math.max(1, solver.maxSpeed() * n / 3), 2 / (nu * (n / 3) ** 2));
   const series: { t: number; energy: number; enstrophy: number; identity: number; divergence: number; alpha: number; amplitude: number }[] = [];
   const target = 10;
+  // Energy removed by the closure itself, (1/N²)Σ r|û|², so that the identity is
+  // checked for closure runs as well as for the viscous ones.
+  const closureDissipation = () => {
+    const rate = solver.closure?.damping();
+    if (!rate) return 0;
+    let sum = 0;
+    const comps = [solver.ur, solver.ui, solver.vr, solver.vi, solver.wr, solver.wi];
+    for (let c = 0; c < 6; c++) for (let i = 0; i < rate.length; i++) sum += rate[i] * comps[c][i] ** 2;
+    return sum / solver.size ** 2;
+  };
   let enstrophyBefore = solver.enstrophy();
   let energyBefore = solver.energy();
+  let closureBefore = closureDissipation();
   let worstIdentity = 0;
   while (solver.time < target) {
     solver.step(dt);
-    const dissipationMean = nu * (enstrophyBefore + solver.enstrophy());
+    const closureAfter = closureDissipation();
+    const dissipationMean = nu * (enstrophyBefore + solver.enstrophy()) + 0.5 * (closureBefore + closureAfter);
     worstIdentity = Math.max(worstIdentity, Math.abs(solver.energy() - energyBefore + dt * dissipationMean) / Math.max(1e-12, dt * dissipationMean));
     energyBefore = solver.energy();
     enstrophyBefore = solver.enstrophy();
+    closureBefore = closureAfter;
     if (!solver.isFinite()) {
       console.log(`tgv n=${n} ${closureId}: DIVERGED at t=${solver.time.toFixed(2)}`);
       save(`tgv-${n}-${closureId}`, { n, re, closure: closureId, diverged: solver.time });
