@@ -5,6 +5,7 @@ import { DualBalanceClosure, JansenHeldClosure, NRC_DESIGN, NonReflectingClosure
 import { compare, horizon } from '../src/lib/turbulence/experiments';
 import { VorticitySolver, forcingField, randomVorticity, seededRandom, type FlowConfig } from '../src/lib/turbulence/solver';
 import { SpectralGrid, exchange, invariants, modeTable, prefixCount } from '../src/lib/turbulence/spectral';
+import { Solver3D, gridCoordinate, gridIndex, taylorGreen2D } from '../src/lib/threed/solver';
 
 const inviscid: FlowConfig = { viscosity: 0, drag: 0, beta: 0, forcing: null };
 const distance = (a: Float64Array, b: Float64Array) => Math.sqrt(a.reduce((s, v, i) => s + (v - b[i]) ** 2, 0));
@@ -226,6 +227,42 @@ const norm = (a: Float64Array) => Math.sqrt(a.reduce((s, v) => s + v * v, 0));
 }
 
 assert.ok(Math.abs(horizon([1, 0.95, 0.85], 0.5, 0.9) - 0.75) < 1e-12);
+
+{
+  // Three-dimensional solver: two exact solutions, reproduced to round-off.
+  const n = 16;
+  const nu = 0.02;
+  const size = n ** 3;
+  const shear = new Float64Array(size);
+  for (let z = 0; z < n; z++) {
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) shear[gridIndex(n, x, y, z)] = Math.sin(gridCoordinate(y, n));
+    }
+  }
+  const dt = 0.002;
+  const solver = new Solver3D({ n, viscosity: nu });
+  solver.setVelocity(shear, new Float64Array(size), new Float64Array(size));
+  for (let i = 0; i < 250; i++) solver.step(dt);
+  solver.sync();
+  const decayed = shear.map((v) => v * Math.exp(-nu * solver.time));
+  // The third component of these exact solutions is identically zero, so the
+  // denominator needs a floor rather than a division by zero.
+  const relative = (a: Float64Array, b: Float64Array) =>
+    Math.sqrt(a.reduce((s, v, i) => s + (v - b[i]) ** 2, 0) / Math.max(1e-300, b.reduce((s, v) => s + v * v, 0)));
+  assert.ok(relative(solver.U, decayed) < 1e-12, `shear flow error ${relative(solver.U, decayed)}`);
+  assert.ok(solver.divergenceResidual() < 1e-14);
+
+  const vortex = new Solver3D({ n, viscosity: nu });
+  const [u, v, w] = taylorGreen2D(n);
+  vortex.setVelocity(u, v, w);
+  for (let i = 0; i < 250; i++) vortex.step(dt);
+  vortex.sync();
+  const [ue, ve, we] = taylorGreen2D(n, Math.exp(-2 * nu * vortex.time));
+  const worst = Math.max(relative(vortex.U, ue), relative(vortex.V, ve), relative(vortex.W, we));
+  assert.ok(worst < 1e-12, `Taylor–Green error ${worst}`);
+  assert.ok(Math.abs(vortex.gradientSquare() / (2 * vortex.enstrophy()) - 1) < 1e-12);
+}
+
 assert.equal(horizon([1, 0.95, 0.93], 0.5, 0.9), 1);
 
 {
