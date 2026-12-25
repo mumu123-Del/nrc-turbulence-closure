@@ -12,6 +12,7 @@ out = ['| d | 网格 | 截断 K | 初始能量 | t = 3 的能量 | 能量损失 
 for r in rows:
     first, last = r['rows'][0], r['rows'][-1]
     initial = r.get('initialEnergy', first['energy'])
+    span = r.get('span', r['rows'][-1]['time'])
     K = (r['n'] - 1) // 3
     out.append(f"| {r['d']} | {r['n']} | {K} | {initial:.4f} | {last['energy']:.4f} | {100 * (1 - last['energy'] / initial):.1f}% | {max(abs(x['nonlinearPower']) for x in r['rows']):.1e} | {last['steps']} | {r.get('seconds', 0):.0f} s |")
 tables['runs'] = '\n'.join(out)
@@ -41,6 +42,14 @@ for r in comparisons:
     independent = '—' if r['initialVersusIndependent'] is None else '%.1e' % r['initialVersusIndependent']
     out.append(f"| {r['d']} | {r['n']} | {r['reducedVersusCartesian']:.1e} | {independent} |")
 tables['compare'] = '\n'.join(out)
+verification = [json.loads(l) for l in open('results/basis/verification.jsonl') if l.startswith('{')]
+out = ['| d | 基正交性 | 基无散性 | 投影误差 | 非线性项做功 | 能量残差（两个步长） |', '|---:|---:|---:|---:|---:|---:|']
+for r in verification:
+    if r['check'] == 'basis':
+        out.append(f"| {r['d']} | {r['worstOrthogonality']:.1e} | {r['worstSolenoidal']:.1e} | {r['worstProjection']:.1e} | — | — |")
+    else:
+        out.append(f"| {r['d']} | — | — | — | {r['nonlinearPower']:.1e} | {r['budgetResiduals'][0]:.1e} / {r['budgetResiduals'][1]:.1e} |")
+tables['verification'] = '\n'.join(out)
 
 path = 'docs/osb.md'
 text = open(path).read()

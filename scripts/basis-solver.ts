@@ -154,14 +154,14 @@ function independentEnergy(solver: NavierStokesND) {
 
 const copy = (fields: Float64Array[]) => fields.map((field) => field.slice());
 
-function run(d: number, n: number, viscosity: number) {
+function run(d: number, n: number, viscosity: number, span = 3) {
   mkdirSync('results/basis', { recursive: true });
   const solver = new BasisSolverNd({ d, n, K: Math.floor((n - 1) / 3), viscosity });
   randomSpectral(solver, 1000 + d, 0.5, Math.min(2.5, solver.K / 2));
   const initialEnergy = solver.energy();
   const rows: object[] = [];
   const began = performance.now();
-  for (let t = 0.25; t <= 3; t += 0.25) {
+  for (let t = 0.25; t <= span + 1e-9; t += 0.25) {
     solver.advance(0.25, 1.6, 0.01);
     const dissipation = 2 * viscosity * solver.gradient();
     rows.push({
@@ -170,14 +170,15 @@ function run(d: number, n: number, viscosity: number) {
     });
     log(`O-SB d=${d} n=${n} t=${solver.time.toFixed(2)} E=${solver.energy().toFixed(5)} eps=${dissipation.toExponential(2)} ${((performance.now() - began) / 60000).toFixed(1)} min`);
   }
-  emit({ case: 'osb', d, n, viscosity, initialEnergy, rows, seconds: (performance.now() - began) / 1000 });
-  writeFileSync(`results/basis/d${d}-n${n}.json`, JSON.stringify({ d, n, viscosity, initialEnergy, rows }));
+  const seconds = (performance.now() - began) / 1000;
+  emit({ case: 'osb', d, n, viscosity, span, initialEnergy, rows, seconds });
+  writeFileSync(`results/basis/d${d}-n${n}.json`, JSON.stringify({ d, n, viscosity, span, initialEnergy, rows, seconds }));
 }
 
 const [command, ...args] = process.argv.slice(2);
 if (command === 'verify') verify();
 else if (command === 'compare' && args.length === 2) compare(Number(args[0]), Number(args[1]));
-else if (command === 'run' && args.length === 3) run(Number(args[0]), Number(args[1]), Number(args[2]));
+else if (command === 'run' && args.length >= 3) run(Number(args[0]), Number(args[1]), Number(args[2]), args[3] ? Number(args[3]) : 3);
 else {
   console.error('usage: basis-solver.ts verify | compare <d> <n> | run <d> <n> <viscosity>');
   process.exit(1);
