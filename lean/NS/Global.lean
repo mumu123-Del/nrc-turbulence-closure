@@ -1,4 +1,4 @@
-import NS.Apriori
+import NS.Gevrey
 
 /-!
 # Global solutions of 3D Navier–Stokes on `T³` for `‖u₀‖_{X⁻¹} < (125/47) ν`
@@ -183,7 +183,7 @@ structure Datum (a : K → V) : Prop where
 lemma Datum.field {a : K → V} (D : Datum a) (n : ℕ) : Field (box n) a :=
   ⟨by simp [box], neg_box n, fun p _ => D.real p, fun p _ => D.div p⟩
 
-set_option maxHeartbeats 1600000 in
+set_option maxHeartbeats 4000000 in
 /-- **Main theorem.** Real solenoidal data of finite energy with
 `‖u₀‖_{X⁻¹} < (125/47) ν` have a global solution of the full Navier–Stokes system on `T³`
 (in Fourier–Duhamel-free integral form, mode by mode, with absolutely convergent nonlinearity). -/
@@ -201,7 +201,12 @@ theorem global_solution (ν : ℝ) (hν : 0 < ν) (a0 : K → V) (D : Datum a0)
           ≤ ∑' p, ‖a0 p‖ / klen p) ∧
       (∀ t, 0 ≤ t → ∀ p, Summable (term (u t) p) ∧
         u t p = a0 p + ∫ s in (0:ℝ)..t,
-          (-((ν * klen p ^ 2 : ℝ) • u s p) - I • Ninf (u s) p)) := by
+          (-((ν * klen p ^ 2 : ℝ) • u s p) - I • Ninf (u s) p)) ∧
+      (∀ t, 0 < t → ∀ Q : Finset K,
+        ∑ p ∈ Q, Real.exp ((ν - 47 / 125 * ∑' p, ‖a0 p‖ / klen p) / (2 * Real.sqrt ν)
+              * Real.sqrt t * klen p) * ‖u t p‖ / klen p
+          ≤ (∑' p, ‖a0 p‖ / klen p)
+              * Real.exp ((ν - 47 / 125 * ∑' p, ‖a0 p‖ / klen p) / (8 * ν))) := by
   set X0 := ∑' p, ‖a0 p‖ / klen p with hX0
   set E0 := ∑' p, ‖a0 p‖ ^ 2 with hE0
   have E00 : 0 ≤ E0 := tsum_nonneg fun _ => sq_nonneg _
@@ -464,8 +469,20 @@ theorem global_solution (ν : ℝ) (hν : 0 < ν) (a0 : K → V) (D : Datum a0)
     have X00 : 0 ≤ Xn (box (φ n)) (u (φ n) t) :=
       sum_nonneg fun _ _ => div_nonneg (norm_nonneg _) (klen_nonneg _)
     linarith [crit (φ n) t ht]
+  -- analyticity passes to the limit
+  have wG : ∀ t, 0 < t → ∀ Q : Finset K,
+      ∑ p ∈ Q, Real.exp ((ν - 47 / 125 * X0) / (2 * Real.sqrt ν) * Real.sqrt t * klen p)
+          * ‖w t p‖ / klen p ≤ X0 * Real.exp ((ν - 47 / 125 * X0) / (8 * ν)) := by
+    intro t ht Q
+    refine le_of_tendsto' (tendsto_finsetSum _ fun p _ =>
+      ((lim t ht.le p).norm.const_mul _).div_const _) fun n => ?_
+    refine (sumU (φ n) t (fun p v => Real.exp ((ν - 47 / 125 * X0) / (2 * Real.sqrt ν)
+      * Real.sqrt t * klen p) * ‖v‖ / klen p) (by simp)
+      (fun _ _ => div_nonneg (mul_nonneg (Real.exp_pos _).le (norm_nonneg _)) (klen_nonneg _))
+      Q).trans ?_
+    exact gevrey_apriori (box (φ n)) ν hν (u (φ n)) (sol (φ n)) X0 (X0n _) small t ht
   refine ⟨w, winit, wcont, fun t ht => ⟨wzero t ht, wreal t ht, wdiv t ht⟩, fun t ht => ?_,
-    fun t ht => ?_, wY, fun t ht p => ⟨summable_term (wE t ht) p, ?_⟩⟩
+    fun t ht => ?_, wY, fun t ht p => ⟨summable_term (wE t ht) p, ?_⟩, wG⟩
   · have n0 : ∀ p, 0 ≤ ‖w t p‖ / klen p := fun p => div_nonneg (norm_nonneg _) (klen_nonneg _)
     exact ⟨summable_of_sum_le n0 (wX t ht), Real.tsum_le_of_sum_le n0 (wX t ht)⟩
   · exact ⟨summable_of_sum_le (fun _ => sq_nonneg _) (wE t ht),
