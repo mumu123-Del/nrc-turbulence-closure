@@ -20,7 +20,7 @@ lemma shear_support (c : ℝ) : ∀ p ∉ ({e1, -e1} : Finset K), shear c p = 0 
 lemma shear_datum (c : ℝ) : Datum (shear c) where
   zero := by
     have : ¬((0:K) = e1 ∨ (0:K) = -e1) := by decide
-    simp [shear, this]
+    unfold shear; rw [ite_eq_right this]
   real p := by
     have h : (-p = e1 ∨ -p = -e1) ↔ (p = e1 ∨ p = -e1) := by
       rw [neg_eq_iff_eq_neg, neg_inj, or_comm]
