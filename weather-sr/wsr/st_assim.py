@@ -66,7 +66,7 @@ class Assimilation(nn.Module):
         horizontal = a * matern(self.log_l1[p].exp()) + (1 - a) * matern(self.log_l2[p].exp())
         return horizontal * torch.exp(-dz / self.log_lz[p].exp() - dl / self.log_ls[p].exp())
 
-    def forward(self, D, idx):
+    def forward(self, D, idx, silent=None):
         """-> estimate [B, channels * scales], explained variance fraction (same shape)."""
         T = D.T
         n, k, s = idx.unbind(1)
@@ -77,6 +77,8 @@ class Assimilation(nn.Module):
         dz_p, dl_p = (z[:, :, None] - z[:, None, :]).abs(), (land[:, :, None] - land[:, None, :]).abs()
         rough = (T["orog"][j] - z).abs() / 500
         values = [T["d0"][n[:, None], j], T["bias"][n[:, None], k[:, None], j]]
+        if silent is not None:  # sparsity augmentation: these neighbours do not report
+            values = [v.masked_fill(silent, float("nan")) for v in values]
         eye = torch.eye(j.shape[1])
         est, var = [], []
         for c in range(self.channels):
@@ -133,6 +135,76 @@ class DAHead(nn.Module):
         return shift, scale, tau
 
 
+class HybridHead(nn.Module):
+    """Attention head over raw neighbour features *plus* the assimilation estimates,
+    trained with sparsity augmentation (second preregistration)."""
+
+    def __init__(self):
+        super().__init__()
+        self.head = sm.Head(True, False)
+        first = self.head.net[0]
+        self.head.net[0] = nn.Linear(first.in_features + 3 * 2 * SCALES, first.out_features)
+        self.oi = Assimilation()
+        self.use_nbr, self.use_own = True, False
+
+    def forward(self, D, idx, augment=False):
+        base, nb, _ = sm.features(D, idx, True, False)
+        silent = None
+        if augment:  # same distribution of void radii as st_model.thin_network
+            B = len(idx)
+            radius = torch.exp(torch.rand(B) * np.log(300.0) + np.log(10.0))
+            radius = torch.where(torch.rand(B) < 0.5, radius, torch.zeros(B))[:, None]
+            dist = D.T["dist"][idx[:, 2]]
+            silent = dist < radius
+            nb = nb.clone()
+            nb[..., :4] = nb[..., :4].masked_fill(silent[..., None], 0.0)
+            nb[..., 4] = torch.log1p(torch.maximum(dist, radius) / 25)
+        est, var = self.oi(D, idx, silent)
+        h = self.head
+        q, key = h.query(base), h.key(nb)
+        score = torch.einsum("bd,bkd->bk", q, key[..., :16])[..., None] / 4 + key[..., 16:]
+        outs = []
+        for channel, flag in ((0, 2), (1, 3)):
+            masked = score.masked_fill(nb[..., flag:flag + 1] == 0, -1e9)
+            null = h.null.expand(len(base), 1, -1)
+            w = torch.softmax(torch.cat([masked, null], 1), 1)[:, : nb.shape[1]]
+            outs += [(w * nb[..., channel : channel + 1]).sum(1), w.sum(1)]
+        dist_feature = (score.softmax(1) * nb[..., 4:5]).sum(1)
+        out = h.net(torch.cat([base] + outs + [dist_feature, est, var, est * var], 1))
+        shift = out[:, 0] + 3 * 0.25 * est.sum(1)
+        return shift, torch.exp(out[:, 1].clamp(-2, 1.5)), nn.functional.softplus(out[:, 2])
+
+
+def train_hybrid(D, seed, steps, log="", batch=512):
+    torch.manual_seed(200 + seed)
+    model = HybridHead()
+    tr = D.samples("train", D.train_st)
+    va = D.samples("val", D.train_st)
+    va = va[torch.randperm(len(va))[:20000]]
+    opt = torch.optim.AdamW([
+        {"params": model.head.parameters(), "lr": 3e-3, "weight_decay": 0.01},
+        {"params": model.oi.parameters(), "lr": 2e-2, "weight_decay": 0.0},
+    ])
+    sch = torch.optim.lr_scheduler.OneCycleLR(opt, [3e-3, 2e-2], total_steps=steps, pct_start=0.1)
+    best, state, start = 1e9, None, time.time()
+    for step in range(steps):
+        b = tr[torch.randint(len(tr), (batch,))]
+        x = sm.apply_head(sm.members_of(D, b), *model(D, b, augment=True))
+        loss = sm.fair_crps(x, sm.target_of(D, b)).mean()
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+        sch.step()
+        if (step + 1) % 500 == 0:
+            val = sm.fair_crps(predict(D, model, va), sm.target_of(D, va)).mean().item()
+            print(f"{log} step {step + 1} train {loss.item():.3f} val {val:.4f} {time.time() - start:.0f}s", flush=True)
+            if val < best:
+                best, state = val, {k: v.clone() for k, v in model.state_dict().items()}
+    model.load_state_dict(state)
+    model.best_val = best
+    return model
+
+
 def predict(D, model, idx, batch=4096):
     out = []
     with torch.no_grad():
@@ -142,7 +214,7 @@ def predict(D, model, idx, batch=4096):
     return torch.cat(out)
 
 
-def train_da(D, static, use_own, seed, steps, log="", gate=True, batch=1024):
+def train_da(D, static, use_own, seed, steps, log="", gate=True, batch=512):
     torch.manual_seed(100 + seed)
     model = DAHead(static, use_own, gate=gate)
     tr = D.samples("train", D.train_st)
@@ -179,6 +251,9 @@ REGIONS = {
     # confirmation: never held out before this experiment (see PREREGISTRATION.md)
     "namerica": (25, 50, -130, -60),
     "eastasia": (18, 50, 100, 146),
+    # second confirmation (PREREGISTRATION.md, addendum): never held out before
+    "sasia": (5, 42, 35, 98),
+    "tropam": (-10, 25, -120, -35),
     "main": None,
 }
 
@@ -196,14 +271,19 @@ def run_split(args, split):
     y = sm.target_of(D, te)
     scores, row, params = {}, {}, {}
     names = args.variants.split(",")
-    if split == "main":
+    if split == "main" and args.prefix == "assim":
         names += ["oceq_own", "da_own"]
     statics = {}
     for name in names:
         per_seed, vals, first = [], [], None
         for seed in range(args.seeds):
             tag = f"{split}/{name}/{seed}"
-            if name.startswith("da"):
+            if name == "hybrid":
+                model = train_hybrid(D, seed, args.da_steps, log=tag)
+                x = predict(D, model, te)
+                vals.append(model.best_val)
+                params[tag] = {k: v.detach().tolist() for k, v in model.oi.state_dict().items()}
+            elif name.startswith("da"):
                 if seed not in statics:
                     statics[seed] = sm.train(D, False, False, seed, args.steps, log=f"{split}/geo/{seed}")
                 model = train_da(D, statics[seed], name.startswith("da_own"), seed, args.da_steps,
@@ -239,7 +319,7 @@ def save(args, split, D, te, y, scores, row, params):
     row["wn2_lapse"]["crps_all"] = float(base["crps"].mean())
     cmp = {}
     for a in scores:
-        for b in ("geo", "oceq", "oceq_aug", "oceq_own"):
+        for b in ("geo", "oceq", "oceq_aug", "oceq_own", "da"):
             if b in scores and a != b:
                 cmp[f"{a}_vs_{b}"] = sm.reduction_ci(D, te, scores[a]["crps"], scores[b]["crps"])
         cmp[f"{a}_vs_wn2_lapse"] = sm.reduction_ci(D, te, scores[a]["crps"], base["crps"])
@@ -254,7 +334,7 @@ def save(args, split, D, te, y, scores, row, params):
            "unseen_stations": int(D.unseen.sum()), "train_stations": int((~D.unseen).sum()),
            "median_nearest_km": float(np.median(D.dist[D.unseen, 0])), "oi_parameters": params,
            "setup": {"seeds": args.seeds, "steps": args.steps, "da_steps": args.da_steps, "K": K}}
-    with open(f"{args.out}/assim_{split}.json", "w") as f:
+    with open(f"{args.out}/{args.prefix}_{split}.json", "w") as f:
         json.dump(out, f, indent=1)
 
 
@@ -264,10 +344,11 @@ def main():
     p.add_argument("--out", default="results")
     p.add_argument("--weights", default="weights/assim")
     p.add_argument("--splits", default="southern,europe,namerica,eastasia,main")
-    p.add_argument("--variants", default="geo,oceq,oceq_aug,da,da_nogate")
+    p.add_argument("--variants", default="geo,oceq,oceq_aug,da")
     p.add_argument("--seeds", type=int, default=2)
     p.add_argument("--steps", type=int, default=5000)
     p.add_argument("--da-steps", type=int, default=2500)
+    p.add_argument("--prefix", default="assim")
     args = p.parse_args()
     torch.set_num_threads(int(os.environ.get("THREADS", 2)))
     os.makedirs(args.out, exist_ok=True)
