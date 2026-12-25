@@ -16,13 +16,13 @@ cd nrc-turbulence-closure && npm ci && npm test
 | 二维 NRC 闭合 | 已检验，42 个检验初值全部优于 Jansen–Held，参数冻结 |
 | AFSC 的四项不足 | 已补做，见 `docs/afsc.md`；结论对原方法部分不利 |
 | 三维（壁面、地形、Taylor–Green） | 已检验，见 `docs/three-d-terrain.md`；闭合没有降低流场误差 |
-| 速度定律的三维检验 | **未判定**，见 `docs/kovasznay-3d.md`；缺 128³ 强迫运行 |
+| 速度定律的三维检验 | **未判定**，见 `docs/kovasznay-3d.md`。已有 128³ 强迫运行的可续跑检查点（`data/forced3d/n128`，t = 24、4 个样本、Λ ≈ 0.2–0.3），但还没有惯性区；64³ 的黏性扫描也没有 |
 | 能量归还项的因子实验与预报消融 | 已完成，见 `docs/return-energy.md`；猜想被否证，附带一个未解释的改进 |
 | 精确整数证书、维度提升 | 已完成，见 `docs/certificates.md` |
 | 自洽吸收层理论 | **已推导并被自己的数据否证**，见 `docs/absorbing-layer.md` |
 | 四维闭合检验 | **不可能在当前算力下完成**，见下 |
 
-`npm test` 目前跑四组验证（二维回归、三维恒等式、任意维恒等式、精确算术证书），约 15 秒。CI 在每次推送时运行它加 typecheck、lint、build 和一条用入库数据评分的命令。
+`npm test` 目前跑五组验证（二维回归、三维恒等式、任意维恒等式、正交无散谱基、精确算术证书），约 20 秒。CI 在每次推送时运行它加 typecheck、lint、build 和一条用入库数据评分的命令。
 
 ## 待办，按价值排序
 
