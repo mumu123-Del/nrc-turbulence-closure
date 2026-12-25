@@ -34,7 +34,7 @@ namerica、eastasia、europe、southern、sasia、tropam 现在都是开发区�
 - 沙箱：4 核、4 GB、无 GPU。`pip install --break-system-packages numpy numcodecs requests pyarrow typing_extensions`，
   torch 用 `--index-url https://download.pytorch.org/whl/cpu`。
 - 第四轮全部训练约 40 分钟（3 个进程并行，每个 `THREADS=1`）。`stations.npz` 下载约 12 分钟。
-- `dashboard/`（第二轮旧看板）引用了三个没有入库的 JSON（`advanced.json`、`fgn_t0.json`、`fgn_era5.json`），
+- `dashboard/`（第二轮旧看板）的 `src/data/` 缺 `advanced.json`、`fgn_t0.json`、`fgn_era5.json`（它们在 `results/` 里，没复制过去；`public/fgn/` 也没入库），
   直接构建会失败；本轮另建 `dashboard-assim/`。
 - README 第二轮指向的 `results/RESULTS_ROUND2.md` 同样没有入库（原始数字在 `results/fgn_*.json`、`advanced.json`）。
 - 随机留出站上，带本站历史观测的 `oceq_own` 仍是最好的头（合并 CRPS 0.907，静态头 1.069）；`da_own` 落后于它。
