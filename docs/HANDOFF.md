@@ -91,7 +91,7 @@ cd nrc-turbulence-closure && npm ci && npm test
 
 `docs/radial-mismatch.md` 用已有的 128³ 逐壳层真值损失与先验抽取数据，解释了上述两个看似矛盾的结论，并否证了“把总量调对即可”的做法。新增：`scripts/radial-mismatch.py`、`scripts/doc-radial-mismatch.py`、`closure3()` 的 `nrc:<gain>`、LES 输出的 `mid` 字段、`results/radial-mismatch.json`、`results/radial-les.jsonl`。
 
-仍未做：二维的同类检查；把“形状”作为设计目标去构造新闭合（现有的斜率闭合与 EDQNM 形状已正确，本文没有提出更好的）。
+二维的同类检查已补做（`scripts/radial-2d.ts`、`results/radial-2d.json`）：二维真实的拟能损失本来就集中在顶端，所以同一个剖面在二维是对的、在三维是错的——这解释了两个维度上成败相反的原因。仍未做：把“形状”作为设计目标去构造新闭合（现有的斜率闭合与 EDQNM 形状已正确，本文没有提出更好的）；以及在**同一个不变量**下跨维度比较（二维按拟能、三维按能量，两者的 k 权重不同，严格来说不是同一把尺）。
 
 ## 构建坑（本轮修复）
 
