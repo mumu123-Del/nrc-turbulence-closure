@@ -87,6 +87,10 @@ cd nrc-turbulence-closure && npm ci && npm test
 
 `npm run build` 在本沙箱中失败，错误为 `CssSyntaxError: tailwindcss: globals.css:2:11354: Missed semicolon`。这发生在**所有**提交上，包括之前已经成功构建过的提交。`npm ci` 全量重装后依然失败，所以不是 node_modules 损坏。研究内容不受影响：`npm test`、`npm run typecheck`、`npm run lint` 全部通过。CI 也会因此失败，但这不代表研究内容有问题。下一轮如果 build 仍然失败，先检查 Tailwind/PostCSS 版本是否与 package-lock.json 一致。
 
+## 构建坑（本轮修复）
+
+- **Tailwind 会扫描仓库里的 Markdown、Python 和脚本注释。** 文档里的 CLI 占位符（如 `adaptive:<ln(1/R)>:<p>`）曾被提取成非法类名，导致 `next build` 报 `globals.css:2:14644 Missed semicolon`，而直接运行 PostCSS 不报错（它不会重新解析生成结果）。`src/app/globals.css` 已用 `@source not` 排除 `scripts/docs/results/data/weather-sr`。若再遇到同类错误，用 PostCSS `parse(output.css)` 定位生成规则，不要去改 CSS 源码本身。
+
 ## 已知的坑（都踩过）
 - **同一账号可能有另一个会话同时推送不相关的大目录**（如 `weather-sr/`）。推送前先 fetch；合并时只解决 `package.json`/README 冲突，不要删除对方文件。
 

@@ -38,7 +38,7 @@ function closureFor(spec: string, K: number, n: number): Closure3 | null {
   if (['dynamic', 'chollet-lesieur', 'spectral-dynamic', 'slope', 'edqnm'].includes(kind)) return closure3(spec, K, n);
   if (kind === 'none') return null;
   // `adaptive:<ln(1/R)>` changes the transmission of the absorbing layer; the default is the 2-D value 4.
-  // `adaptive:<ln(1/R)>:<p>` additionally sets the order of the layer (k/K)^2p.
+  // `adaptive:<attenuation>:<order>` additionally sets the layer exponent.
   if (kind === 'adaptive') return new CascadeClosure3(modes3(K), { ...(order ? { attenuation: Number(order) } : {}), ...(rate ? { order: Number(rate) } : {}) });
   if (kind === 'local') return new CascadeClosure3(modes3(K), { estimator: 'local' });
   if (kind === 'observe') return new CascadeClosure3(modes3(K), {}, true);

@@ -1,5 +1,14 @@
 @import "tailwindcss";
 
+/* The Next app only uses class names under src. The repository also contains
+   research scripts and Markdown with CLI placeholders such as <p>; Tailwind's
+   scanner can otherwise turn those into invalid generated declarations. */
+@source not "../../scripts/**/*";
+@source not "../../docs/**/*";
+@source not "../../results/**/*";
+@source not "../../data/**/*";
+@source not "../../weather-sr/**/*";
+
 body {
   margin: 0;
   background: #080d18;
