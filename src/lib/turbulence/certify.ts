@@ -158,3 +158,127 @@ export function certificates(d: number, K: number, seed: number, amplitude = 3):
   const relative = gradientProduction === 0n ? 0 : Math.abs(Number(gradientProduction)) / size ** 1.5;
   return { d, K, seed, modes: modes.length, energyProduction, gradientProduction, gradientNorm, helicityProduction, relativeGradientProduction: relative };
 }
+
+/** 2 Im(conj û_k · V_k) per mode: the production of the weight |û_k|². */
+export function perModeProduction(field: ExactField): bigint[] {
+  const V = nonlinearVectors(field);
+  const { modes, c } = field;
+  return modes.map((_, m) => {
+    let dot = zeroCx();
+    for (let a = 0; a < field.d; a++) dot = add(dot, mul(conj(c[m][a]), V[m][a]));
+    return 2n * dot.im;
+  });
+}
+
+export interface ModePair {
+  /** Representative wavenumber; the other is its negation. */
+  k: number[];
+  /** Indices of k and −k in the mode list. */
+  low: number;
+  high: number;
+}
+
+/** Pairs {k, −k} of the mode list, one representative each. */
+export function modePairs(field: ExactField): ModePair[] {
+  const { modes, d } = field;
+  const { index } = exactModes(d, field.K);
+  const pairs: ModePair[] = [];
+  const seen = new Set<number>();
+  for (let m = 0; m < modes.length; m++) {
+    if (seen.has(m)) continue;
+    const partner = index.get(modes[m].map((v) => -v).join(','))!;
+    seen.add(m);
+    seen.add(partner);
+    pairs.push(m < partner ? { k: modes[m], low: m, high: partner } : { k: modes[partner], low: partner, high: m });
+  }
+  return pairs;
+}
+
+/**
+ * For an even weight w, the production of Q = Σ_k w(k)|û_k|² is Σ_pairs w(k)·(prod_k + prod_{−k}),
+ * so the column of pair {k, −k} is prod_k + prod_{−k}. The space of invariants is the kernel of the
+ * matrix whose rows are these columns, sampled on random fields.
+ */
+export function pairColumns(field: ExactField, pairs: ModePair[]): bigint[] {
+  const production = perModeProduction(field);
+  return pairs.map((pair) => production[pair.low] + production[pair.high]);
+}
+
+/** Greatest common divisor of a list of integers. */
+export const gcd = (a: bigint, b: bigint): bigint => (b === 0n ? (a < 0n ? -a : a) : gcd(b, a % b));
+const rowGcd = (row: bigint[]) => row.reduce((g, v) => gcd(g, v), 0n);
+const normalise = (row: bigint[]) => {
+  const g = rowGcd(row);
+  if (g > 1n) for (let i = 0; i < row.length; i++) row[i] /= g;
+  return row;
+};
+
+/**
+ * Exact row echelon form over ℚ of an integer matrix. Elimination is fraction-free and every row is
+ * divided by the greatest common divisor of its entries after each step, which keeps the entries
+ * small (unlike raw cross-multiplication, whose entries grow exponentially).
+ */
+export function echelon(matrix: bigint[][]): { pivots: number[]; rank: number; rows: bigint[][] } {
+  const rows = matrix.map((row) => normalise([...row]));
+  const columns = rows[0]?.length ?? 0;
+  const pivots: number[] = [];
+  let row = 0;
+  for (let column = 0; column < columns && row < rows.length; column++) {
+    let pivot = -1;
+    for (let r = row; r < rows.length; r++) if (rows[r][column] !== 0n) { pivot = r; break; }
+    if (pivot < 0) continue;
+    [rows[row], rows[pivot]] = [rows[pivot], rows[row]];
+    const head = rows[row][column];
+    for (let r = row + 1; r < rows.length; r++) {
+      const factor = rows[r][column];
+      if (factor === 0n) continue;
+      for (let c = column; c < columns; c++) rows[r][c] = rows[r][c] * head - rows[row][c] * factor;
+      normalise(rows[r]);
+    }
+    pivots.push(column);
+    row++;
+  }
+  return { pivots, rank: pivots.length, rows };
+}
+
+/**
+ * Kernel of an integer matrix over ℚ: one basis vector per free column, by back-substitution with
+ * exact rationals. Each basis vector is integral (denominators are cleared at the end).
+ */
+export function kernel(matrix: bigint[][]): bigint[][] {
+  const { pivots, rank, rows } = echelon(matrix);
+  const columns = matrix[0]?.length ?? 0;
+  if (rank === columns) return [];
+  const free = Array.from({ length: columns }, (_, c) => c).filter((c) => !pivots.includes(c));
+  const basis: bigint[][] = [];
+  for (const column of free) {
+    const numerator = new Array<bigint>(columns).fill(0n);
+    const denominator = new Array<bigint>(columns).fill(1n);
+    numerator[column] = 1n;
+    for (let i = rank - 1; i >= 0; i--) {
+      const pivotColumn = pivots[i];
+      let sumN = 0n;
+      let sumD = 1n;
+      for (let c = 0; c < columns; c++) {
+        if (numerator[c] === 0n || rows[i][c] === 0n) continue;
+        // sumN/sumD + rows[i][c] * numerator[c] / denominator[c]
+        const d = denominator[c];
+        const common = sumD * d;
+        const term = rows[i][c] * numerator[c];
+        sumN = sumN * d + term * sumD;
+        sumD = common;
+        const g = gcd(sumN, sumD);
+        if (g > 1n) { sumN /= g; sumD /= g; }
+      }
+      numerator[pivotColumn] = -sumN;
+      denominator[pivotColumn] = sumD * rows[i][pivotColumn];
+      const g = gcd(numerator[pivotColumn], denominator[pivotColumn]);
+      if (g > 1n) { numerator[pivotColumn] /= g; denominator[pivotColumn] /= g; }
+    }
+    let multiple = 1n;
+    for (const d of denominator) multiple = (multiple * d) / gcd(multiple, d);
+    basis.push(numerator.map((n, c) => n * (multiple / denominator[c])));
+  }
+  return basis;
+}
+
