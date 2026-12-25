@@ -21,6 +21,7 @@ import {
 } from '../src/lib/turbulence/solver3';
 import { closure3 } from '../src/lib/turbulence/closures3';
 import { edqnmTransfer } from '../src/lib/turbulence/edqnm';
+import { TwoParameterLayer3 } from '../src/lib/turbulence/layer2';
 import { modes3, prefix3 } from '../src/lib/turbulence/spectral3';
 
 const TAU = 2 * Math.PI;
@@ -40,6 +41,11 @@ function closureFor(spec: string, K: number, n: number): Closure3 | null {
   // `adaptive:<ln(1/R)>` changes the transmission of the absorbing layer; the default is the 2-D value 4.
   // `adaptive:<attenuation>:<order>` additionally sets the layer exponent.
   if (kind === 'adaptive') return new CascadeClosure3(modes3(K), { ...(order ? { attenuation: Number(order) } : {}), ...(rate ? { order: Number(rate) } : {}) });
+  // `layer2:<rK>:<start>:<p>` is the three-knob layer of layer2.ts (strength, start, curvature).
+  if (kind === 'layer2') {
+    const parts = spec.split(':').map(Number);
+    return new TwoParameterLayer3(modes3(K), parts[1], parts[2], parts[3]);
+  }
   if (kind === 'local') return new CascadeClosure3(modes3(K), { estimator: 'local' });
   if (kind === 'observe') return new CascadeClosure3(modes3(K), {}, true);
   if (kind === 'fixed' && Number(order) > 0 && Number(rate) > 0) return new FixedClosure3(modes3(K), Number(order), Number(rate));
