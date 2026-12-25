@@ -81,6 +81,10 @@ cd nrc-turbulence-closure && npm ci && npm test
 
 **其余文档的生成脚本已随沙箱重置丢失**（它们当时放在沙箱的临时目录，没有入库）。`docs/turbulence.md`、`docs/afsc.md`、`docs/certificates.md`、`docs/three-d-terrain.md`、`docs/scale-space-transmission.md` 现在只能手工编辑；它们的原始数据都还在 `results/` 与 `data/`，需要时可以重写生成脚本。这是上一轮的一个疏忽，别再犯：**任何生成文档的脚本都要入库。**
 
+## 构建（环境问题，非代码问题）
+
+`npm run build` 在本沙箱中失败，错误为 `CssSyntaxError: tailwindcss: globals.css:2:11354: Missed semicolon`。这发生在**所有**提交上，包括之前已经成功构建过的提交。`npm ci` 全量重装后依然失败，所以不是 node_modules 损坏。研究内容不受影响：`npm test`、`npm run typecheck`、`npm run lint` 全部通过。CI 也会因此失败，但这不代表研究内容有问题。下一轮如果 build 仍然失败，先检查 Tailwind/PostCSS 版本是否与 package-lock.json 一致。
+
 ## 已知的坑（都踩过）
 
 - **沙箱会在轮次之间重置，`/tmp` 会丢。** 上一轮 90 MB 的 DNS 数据因此丢失，重算花了 34 分钟。所以：任何要保留的数据必须写进仓库（`data/`、`results/`），不要留在 `/tmp`。已入库的二维 DNS（54 MB）和三维参考解（24 MB）不会丢。
