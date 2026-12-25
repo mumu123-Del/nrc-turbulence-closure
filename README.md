@@ -1,5 +1,7 @@
 # 无反射级串闭合（NRC）
 
+> **satfusion（多星三维大气重构）**：见 [satfusion/README.md](satfusion/README.md)，交接见 [satfusion/HANDOFF.md](satfusion/HANDOFF.md)。
+
 用于二维湍流大涡模拟的次网格闭合。它把网格截断当作尺度空间中的开放边界，从流场中实测拟能向小尺度输送的速度，据此确定截断附近应当吸收多少。不需要逐例调参，也不需要高分辨率资料。
 
 ![同一初始场演化到 t = 2.55 时的涡度，从左到右为直接数值模拟、Jansen–Held 闭合和 NRC](docs/lab.jpg)

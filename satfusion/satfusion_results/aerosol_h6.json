@@ -1,0 +1,79 @@
+{
+ "cases": [
+  {
+   "region": "eastasia",
+   "date": "2026-11-15",
+   "rmse_advect": 0.2654665244839287,
+   "rmse_persistence": 0.2827469946155378
+  },
+  {
+   "region": "sahara_atlantic",
+   "date": "2026-11-15",
+   "rmse_advect": 0.043308882785901184,
+   "rmse_persistence": 0.053352545532295376
+  },
+  {
+   "region": "north_india",
+   "date": "2026-11-15",
+   "rmse_advect": 0.08529107402326436,
+   "rmse_persistence": 0.1005819668046894
+  },
+  {
+   "region": "eastasia",
+   "date": "2026-11-25",
+   "rmse_advect": 0.09199834673123392,
+   "rmse_persistence": 0.08640241040037043
+  },
+  {
+   "region": "sahara_atlantic",
+   "date": "2026-11-25",
+   "rmse_advect": 0.03513950784329216,
+   "rmse_persistence": 0.03783522169631328
+  },
+  {
+   "region": "north_india",
+   "date": "2026-11-25",
+   "rmse_advect": 0.07042067183299795,
+   "rmse_persistence": 0.0682661367605102
+  },
+  {
+   "region": "eastasia",
+   "date": "2026-12-05",
+   "rmse_advect": 0.256831338354997,
+   "rmse_persistence": 0.23348410906957073
+  },
+  {
+   "region": "sahara_atlantic",
+   "date": "2026-12-05",
+   "rmse_advect": 0.052597176564011756,
+   "rmse_persistence": 0.053399551398668706
+  },
+  {
+   "region": "north_india",
+   "date": "2026-12-05",
+   "rmse_advect": 0.09720487378843,
+   "rmse_persistence": 0.11261446743840635
+  },
+  {
+   "region": "eastasia",
+   "date": "2026-12-15",
+   "rmse_advect": 0.2155045522273134,
+   "rmse_persistence": 0.22541530764479342
+  },
+  {
+   "region": "sahara_atlantic",
+   "date": "2026-12-15",
+   "rmse_advect": 0.041447399384501205,
+   "rmse_persistence": 0.06004877697382009
+  },
+  {
+   "region": "north_india",
+   "date": "2026-12-15",
+   "rmse_advect": 0.11039974119580494,
+   "rmse_persistence": 0.12564774212954635
+  }
+ ],
+ "wins": 9,
+ "n": 12,
+ "H6": true
+}

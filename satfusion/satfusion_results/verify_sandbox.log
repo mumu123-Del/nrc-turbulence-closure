@@ -1,0 +1,8 @@
+host: e2b.local x86_64 python 3.11.2
+A1 2026-12-05 00:00 OK  max|delta|=0.0000 clear_median_abs_km=1.281 stereo_vs_acha_medae_km=0.726 naive_vs_acha_medae_km=2.255 rmse_flow_30=6.979 rmse_flow_60=10.766
+A2 2026-12-10 06:00 OK  max|delta|=0.0000 clear_median_abs_km=1.747 stereo_vs_acha_medae_km=0.788 naive_vs_acha_medae_km=2.919 rmse_flow_30=6.733 rmse_flow_60=10.305
+A3 2026-12-15 12:00 OK  max|delta|=0.0000 clear_median_abs_km=2.015 stereo_vs_acha_medae_km=1.241 naive_vs_acha_medae_km=2.737 rmse_flow_30=6.272 rmse_flow_60=9.286
+A4 2026-12-20 18:00 OK  max|delta|=0.0000 clear_median_abs_km=1.956 stereo_vs_acha_medae_km=0.884 naive_vs_acha_medae_km=3.283 rmse_flow_30=6.472 rmse_flow_60=10.175
+B1 2026-12-08 00:00 OK  max|delta|=0.0000 clear_median_abs_km=1.675 stereo_vs_acha_medae_km=0.738 naive_vs_acha_medae_km=1.475 rmse_flow_30=3.720 rmse_flow_60=5.457
+B2 2026-12-18 12:00 OK  max|delta|=0.0000 clear_median_abs_km=1.646 stereo_vs_acha_medae_km=0.915 naive_vs_acha_medae_km=1.629 rmse_flow_30=3.670 rmse_flow_60=5.411
+verification PASSED
