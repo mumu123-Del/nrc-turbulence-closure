@@ -1,7 +1,30 @@
 # 交接（给下一轮对话）
 
-状态：代码已写完；第一批消融训练正在进行，结果尚未产出。
+## 当前状态
+第一阶段完成：真实 ERA5 下载、7 个模型训练、独立测试、权重、推理入口、网页看板。
+结论见 `README.md`，数字见 `results/RESULTS.md`。
 
-- 复现：`pip install -r requirements.txt`，`python -m wsr.data --out /tmp/wsr-data`（约 2 分钟），`DATA=/tmp/wsr-data bash run_experiments.sh`
-- 评测：`python -m wsr.evaluate --data /tmp/wsr-data --runs runs --out results`
+## 目录
+`wsr/` 框架；`weights/` 权重与解析先验；`results/` 指标与训练日志；`dashboard/` 网页应用源码；
+`run_experiments.sh` 复现训练。原始数据不入库（`python -m wsr.data` 约 2 分钟可重新下载）。
+
+## 不要重复犯的错
+- 不要声称超过 WeatherNext 3。这里做的是降尺度，不是预报，没有任何直接比较。
+- 集合 CRPS 必须和“单值 + 误差分布”比，不能只和单值 MAE 比。
 - 推送密钥由用户在对话中临时提供，绝不能写进任何文件或提交。
+
+## 下一步（按价值排序，均未做）
+1. 把粗场换成真实预报（WeatherBench2 上的 IFS HRES / GraphCast 输出，插到 1.5°），
+   检验“预报 + 降尺度”链条；这时硬守恒会把预报偏差原样保留，需要先做偏差订正再投影。
+2. 多随机种子；更强的基线（分位数映射、条件扩散或流匹配）。
+3. 消除离散度网格纹：尝试重叠窗或平滑零空间基代替逐块投影。
+4. 降水（非负约束下的乘性守恒层）。
+5. 需要 GPU：全球训练、13 个气压层、站点观测检验。
+
+## 想做预报模型时
+需要自回归动力核心、多年全球高时频资料和大量加速器算力，当前沙箱（4 核、无 GPU）做不到。
+可行的小题目是 5.625° 全球 CRPS 预报器，与 WeatherBench2 上公开的同分辨率基线比较。
+
+## 仓库注意事项
+根目录的 Tailwind 只扫描 `src/`（`src/app/globals.css` 里的 `source("../")`）。之前它会扫描文档，
+把公式当成类名，导致 `npm run build` 失败。
