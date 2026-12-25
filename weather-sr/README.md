@@ -3,6 +3,36 @@
 把 1.5° 气象场超分辨率到 0.25°（6 倍），变量为 2 米气温、10 米风 u/v、海平面气压。
 全部用公开的真实 ERA5 资料训练和检验，纯 CPU 即可复现。
 
+## 第四轮：站点解码头里的资料同化（DA-OCEQ）
+
+完整数字见 [results/RESULTS_ASSIM.md](results/RESULTS_ASSIM.md)，判定标准见 [PREREGISTRATION.md](PREREGISTRATION.md)
+（两次预注册都在对应运行之前提交推送）。只评 2 米气温，底层预报是 WeatherNext 2 的 2022 年回报。
+**没有与 WeatherNext 3 比较过，没有证明超过它。**
+
+| 预注册假设 | 结果 |
+|---|---|
+| H1 同化头在确认区域上不比静态头差 | 成立（8/8） |
+| H2 同化头在随机留出站上不比注意力头差超过 1% | **不成立**（差 2.3–4.1%） |
+| H3 同化头优于稀疏增广注意力头 | **不成立** |
+| H4 混合头优于稀疏增广头 | **不成立**（全球、南亚略好，热带美洲差） |
+| H5 稀疏增广头在新区域上优于静态头 | **不成立**（南亚约为 0，热带美洲略负） |
+
+目前推荐的默认头是 `oceq_aug`（注意力 + 稀疏增广）：结构最简单，有近邻站时明显有益；
+整片无站区域里它与静态头相差很小，正负取决于区域。`da_own`/`oceq_own` 对比中同化头同样落后。
+
+复现：
+
+```bash
+python -m wsr.st_data --out /tmp/st                  # 下载约 1.3 GB METAR 和数十 GB 预报分块
+python -m wsr.st_assim --data /tmp/st/stations.npz   # 第一批：5 个划分
+python -m wsr.st_assim --data /tmp/st/stations.npz --splits sasia,tropam,main \
+    --variants geo,oceq_aug,hybrid --prefix hybrid --weights weights/hybrid
+python -m wsr.report_assim
+python -m wsr.verify_assim --data /tmp/st/stations.npz   # 只做推理，复核入库权重
+```
+
+看板在 `dashboard-assim/`（在线推理：可屏蔽邻站观察退化行为）。
+
 ## 第二轮：建在 WeatherNext 2 真实预报之上
 
 数字见 [results/RESULTS_ROUND2.md](results/RESULTS_ROUND2.md)。公开数据只有 WeatherNext 2（FGN）的 2022 年预报，

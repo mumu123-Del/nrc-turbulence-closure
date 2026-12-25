@@ -1,0 +1,5 @@
+host e2b.local samples 245957
+geo seed 0: recomputed 1.07546 stored 1.07546 OK
+da seed 0: recomputed 1.05221 stored 1.05221 OK
+geo seed 1: recomputed 1.06251 stored 1.06251 OK
+da seed 1: recomputed 1.04100 stored 1.04100 OK

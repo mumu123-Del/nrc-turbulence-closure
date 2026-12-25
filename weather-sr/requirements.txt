@@ -3,3 +3,4 @@ numpy>=1.26
 numcodecs
 requests
 matplotlib  # only for figures
+pyarrow  # station benchmark only
