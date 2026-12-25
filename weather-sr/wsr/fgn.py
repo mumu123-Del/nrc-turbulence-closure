@@ -2,7 +2,7 @@
 
 The public WeatherBench2 zarr keeps all 64 members of one (init, lead) in a single
 ~200 MB chunk. The chunk is Blosc/LZ4 with 512 KB internal blocks, so only the
-blocks holding the first `MEMBERS` members and the needed latitude rows are
+blocks holding the `MEMBER_IDS` members and the needed latitude rows are
 fetched with HTTP range requests (about 1/15 of the data).
 
     python -m wsr.fgn --out /tmp/fgn
@@ -24,7 +24,10 @@ BASE = "https://storage.googleapis.com/weatherbench2/datasets"
 FGN = f"{BASE}/fgn/2022-1440x721.zarr"
 T0 = f"{BASE}/hres_t0/2016-2022-6h-1440x721.zarr"
 ERA5 = f"{BASE}/era5/1959-2023_01_10-wb13-6h-1440x721.zarr"
-MEMBERS = 8
+# Positions along the `sample` axis. The 64 members are 4 independently trained seeds x 16
+# samples (the sample ids read 0..15 four times), so take two from every seed.
+MEMBER_IDS = [0, 1, 16, 17, 32, 33, 48, 49]
+MEMBERS = len(MEMBER_IDS)
 LEADS = [24, 72, 120]  # hours
 STRIDE = 9  # in 6 h steps; 9 is odd so all four init hours are sampled
 NY, NX = 721, 1440
@@ -54,8 +57,8 @@ def partial_chunk(url, members, row0, row1):
     starts = np.frombuffer(get(url, 16, 16 + 4 * nblocks), "<i4")
     order = np.sort(starts)
     ends = dict(zip(order.tolist(), order[1:].tolist() + [cbytes]))
-    out = np.empty((members, row1 - row0, NX), np.float32)
-    for m in range(members):
+    out = np.empty((len(members), row1 - row0, NX), np.float32)
+    for slot, m in enumerate(members):
         lo = (m * NY + row0) * NX * 4
         hi = (m * NY + row1) * NX * 4
         b0, b1 = lo // blocksize, (hi - 1) // blocksize + 1
@@ -75,7 +78,7 @@ def partial_chunk(url, members, row0, row1):
         buf = (head[:4] + struct.pack("<iii", len(pieces) * blocksize, blocksize, pos)
                + np.array(offsets, "<i4").tobytes() + b"".join(pieces))
         raw = Blosc().decode(buf)
-        out[m] = np.frombuffer(raw, "<f4", (row1 - row0) * NX, lo - b0 * blocksize).reshape(-1, NX)
+        out[slot] = np.frombuffer(raw, "<f4", (row1 - row0) * NX, lo - b0 * blocksize).reshape(-1, NX)
     return out
 
 
@@ -120,7 +123,7 @@ def main():
     def one(job):
         n, k, c = job
         step = LEADS[k] // 6
-        f = partial_chunk(f"{FGN}/{VARS[c]}/{inits[n]}.0.{step - 1}.0.0", MEMBERS, row0, row1)
+        f = partial_chunk(f"{FGN}/{VARS[c]}/{inits[n]}.0.{step - 1}.0.0", MEMBER_IDS, row0, row1)
         for r, (rows, cols) in index.items():
             out[r]["fc"][n, k, :, c] = quantise(f[:, rows - row0][:, :, cols], c)
         for name, store in [("t0", T0), ("era5", ERA5)]:

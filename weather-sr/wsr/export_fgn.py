@@ -32,7 +32,6 @@ def main():
         shutil.copy(f"{a.results}/{f}", f"{a.app}/src/data/{f}")
 
     model, st = load_model("weights/ensemble_transfer.pt")
-    model.smooth = True
     meta = {"height": 192, "width": 288, "variables": VARS, "panels": PANELS, "cases": {}}
     for region in REGIONS:
         d = Data(a.fgn, a.wsr, region, "era5")

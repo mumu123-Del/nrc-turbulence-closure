@@ -99,8 +99,12 @@ export default async function HomePage() {
       <section className="card">
         <h2 className="section-title">一、在 WeatherNext 2 真实预报上做校准</h2>
         <p className="mb-4 text-sm text-slate-400">
-          WeatherNext 2 的前 8 个集合成员（共 64 个），2022 年 9–12 月 {t0.test_inits} 个起报时次。校准只用 1–8 月资料训练。
+          WeatherNext 2 的 64 个集合成员中取 8 个（4 个独立训练的模型各取 2 个），2022 年 9–12 月 {t0.test_inits} 个起报时次。校准只用 1–8 月资料训练。
           CRPS 使用对集合大小无偏的公平版本。
+        </p>
+        <p className="mb-4 text-sm text-slate-400">
+          注意两点：真值换成 ERA5 时气温的提升大得多，主要是在纠正 HRES 与 ERA5 两套分析之间的差异，因此以 HRES 分析场的结果为准；
+          校准后的集合按 RMSE 标准偏宽（离散/误差比大于 1），虽然 CRPS 更低。
         </p>
         <ForecastBoard scores={forecasts} experiment="calibration" />
         {calibrationRows.map((block) => (
@@ -116,6 +120,8 @@ export default async function HomePage() {
         <p className="mb-4 text-sm text-slate-400">
           把 WeatherNext 2 每个成员平均到 1.5°（格点少 36 倍，用来模拟粗分辨率预报核心），再用我们约 30 万参数的降尺度器还原到 0.25°。
           这只是模拟：真正在 1.5° 上训练和积分的预报模型，误差还会不同。
+          结论是<strong>现在还不划算</strong>：以 HRES 分析场为真值时，它比原生 0.25° 差约 2–29%（气温最明显），虽然远好于双三次插值。
+          以 ERA5 为真值时东亚反而略好，那是因为降尺度器本来就是在 ERA5 上训练的，不能算优势。
         </p>
         <ForecastBoard scores={forecasts} experiment="chain" />
         <h3 className="mb-2 mt-6 text-sm font-medium text-slate-200">真实预报个例对比</h3>
@@ -125,7 +131,7 @@ export default async function HomePage() {
       <section className="card">
         <h2 className="section-title">三、新组件消融（2020–2021，{advanced.test_times} 个时次）</h2>
         <p className="mb-4 text-sm text-slate-400">
-          SEC（平滑精确守恒）投影用同一套权重和噪声直接替换原方块投影。“FGN 配方”是同等规模、同样数据和步数、
+          SEC（平滑精确守恒）投影用同一套权重和噪声直接替换原方块投影，结果是<strong>没有用</strong>：CRPS 不变，网格纹也没有减轻。“FGN 配方”是同等规模、同样数据和步数、
           只用条件噪声加逐点 CRPS 训练的对照网络，它<strong>不是</strong> WeatherNext。
         </p>
         <IntervalTable rows={advancedRows} />
@@ -238,8 +244,8 @@ export default async function HomePage() {
         <h2 className="section-title">局限</h2>
         <ul className="list-disc space-y-1 pl-5 text-sm text-slate-400">
           <li>输入是真值平均出的粗场；接到真实预报模式输出上的效果没有测过。</li>
-          <li>集合均值的 RMSE 比同结构的单值网络高约 0–5%；单值网络在求均值误差上仍更好。</li>
-          <li>第一轮的逐块守恒约束会让集合离散度带网格纹；第三节给出了 SEC 投影的实测效果。</li>
+          <li>第一轮集合均值的 RMSE 比同结构的单值网络高约 0–5%；单值网络在求均值误差上仍更好。</li>
+          <li>集合离散度带 1.5° 网格纹。换成 SEC 投影后依然存在（见第三节），它可能是块均值约束本身的性质。</li>
           <li>WeatherNext 2 实验只用了 64 个成员中的 8 个、4 个近地面变量、3 个区域、一年资料，检验的是格点分析场而不是站点观测。</li>
           <li>网络约 30 万参数，每个变体一个随机种子，4 个变量，没有降水。</li>
         </ul>

@@ -9,8 +9,9 @@ D=${DATA:-/tmp/wsr-data}; F=${FGN:-/tmp/fgn}; R=${RUNS:-/tmp/runs}
     --no-constrain --init weights/plain.pt --steps 1200 --lr 8e-4
   cp "$R/fgn_style/model.pt" weights/fgn_style.pt
 }
-python3 -m wsr.calibrate --fgn "$F" --wsr "$D" --runs "$R" --truth t0 --steps 1200
+python3 -m wsr.calibrate --fgn "$F" --wsr "$D" --runs "$R" --truth t0 --steps 800
 python3 -m wsr.calibrate --fgn "$F" --wsr "$D" --runs "$R" --truth era5 --steps 800
+python3 -m wsr.forecast release --fgn "$F" --wsr "$D"
 python3 -m wsr.chain --fgn "$F" --wsr "$D"
 python3 -m wsr.advanced --data "$D" --runs "$R" --stride 5
 python3 -m wsr.export_fgn --fgn "$F" --wsr "$D" --app ..

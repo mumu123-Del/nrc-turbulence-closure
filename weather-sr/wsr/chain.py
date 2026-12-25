@@ -29,7 +29,6 @@ def main():
     a = p.parse_args()
     torch.set_num_threads(a.threads)
     model, st = load_model(a.weights)
-    model.smooth = True
 
     result = {"weights": a.weights, "variables": VARS, "leads": LEADS, "truths": {}}
     for region in REGIONS:

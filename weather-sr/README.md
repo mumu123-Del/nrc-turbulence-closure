@@ -3,6 +3,33 @@
 把 1.5° 气象场超分辨率到 0.25°（6 倍），变量为 2 米气温、10 米风 u/v、海平面气压。
 全部用公开的真实 ERA5 资料训练和检验，纯 CPU 即可复现。
 
+## 第二轮：建在 WeatherNext 2 真实预报之上
+
+数字见 [results/RESULTS_ROUND2.md](results/RESULTS_ROUND2.md)。公开数据只有 WeatherNext 2（FGN）的 2022 年预报，
+**没有和 WeatherNext 3 的任何比较，也没有超过它的证据**。
+
+| 实验 | 结果 | 代码 |
+|---|---|---|
+| 在 WeatherNext 2 预报上做逐成员校准 | 对 HRES 分析场 CRPS 降低约 2–4%（2022 年 9–12 月，严格时间外推） | `wsr/calibrate.py` |
+| 神经校准 对比 逐格点校准 | 各有胜负；两者混合最稳，相对逐格点只多约 0–1% | 同上 |
+| 1.5° 成员 + 守恒降尺度 代替原生 0.25° | 对 HRES 分析场差约 2–29%，**不划算** | `wsr/chain.py` |
+| 本框架降尺度 对比 同规模 FGN 配方 | 见结果表；CRPS 更低且守恒 | `wsr/advanced.py` |
+| SEC 平滑精确守恒投影 | **负结果**：CRPS 不变，网格纹没有减轻 | `wsr/ops.py: project_smooth` |
+
+需要注意：
+
+- 校准是成熟的后处理技术（EMOS、逐成员校准），不是本项目首创。
+- 真值换成 ERA5 时气温提升大得多，主要是在纠正两套分析场的差异，应以 HRES 结果为准。
+- 校准后的集合按 RMSE 标准偏宽（离散/误差比大于 1），但公平 CRPS 更低。原因没有查明。
+- FGN 的 64 个成员是 4 个种子 × 16 个。只取前 8 个等于单种子，会高估提升
+  （见 `results/fgn_t0_single_seed.json`）；正式结果每个种子取 2 个。
+- 测试期只有秋冬 4 个月；验证期只有 8 月下旬 12 天。
+
+复现：`bash run_round2.sh`（需要 `weights/plain.pt` 等第一轮权重）。
+对任意 2022 年起报时次做校准：`python -m wsr.forecast run --date 2022-11-03T00 --lead 72 --region europe`。
+
+# 第一轮
+
 ## 先说清楚它不是什么
 
 - 它**不是**天气预报模型。输入是把 ERA5 真值做面积平均得到的粗场（perfect-prognosis 设定）。
