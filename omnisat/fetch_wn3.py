@@ -41,6 +41,8 @@ def main():
             v = lists[k]
             if i * len(v) // n != (i - 1) * len(v) // n or i == 0:
                 order.append(v[i * len(v) // n])
+    if os.environ.get("WN3_REVERSE"):  # a second worker walks from the other end; existing files are skipped
+        order = order[::-1]
     print("inits", len(order), flush=True)
 
     def read(g, tab, ix, var, t, s, lead):
@@ -70,11 +72,12 @@ def main():
             for L in LEADS:
                 jobs["w", L] = ex.submit(read, g1, tix1, ix1, "wind_speed_10m", t, "p50", L)
                 jobs["c", L] = ex.submit(read, g1, tix1, ix1, "total_cloud_cover_atmosphere", t, "p50", L)
-            np.savez(path,
+            np.savez(path + ".tmp.npz",
                      t=np.stack([np.stack([jobs["t", L, q].result() for q in QS], -1) for L in LEADS], 1),
                      t_prev=jobs["t_prev"].result(),
                      wind=np.stack([jobs["w", L].result() for L in LEADS], 1),
                      cloud=np.stack([jobs["c", L].result() for L in LEADS], 1))
+            os.replace(path + ".tmp.npz", path)
             print(count, split, init, f"{time.time() - t0:.0f}s", flush=True)
 
 
