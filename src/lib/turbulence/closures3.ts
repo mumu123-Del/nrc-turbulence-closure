@@ -1,4 +1,5 @@
 import { CascadeClosure3, FixedClosure3, moments3, vec3, type Closure3, type Solver3, type Vec3 } from './solver3';
+import { NRC_DESIGN } from './closures';
 import { edqnmTransfer } from './edqnm';
 import { Grid3, modes3, prefix3, type Modes3 } from './spectral3';
 
@@ -442,7 +443,9 @@ export class EdqnmClosure3 implements Closure3 {
 export function closure3(spec: string, K: number, n: number): Closure3 | null {
   const [kind, a, b] = spec.split(':');
   if (kind === 'none') return null;
-  if (kind === 'nrc') return new CascadeClosure3(modes3(K));
+  // `nrc:<gain>` scales the total extraction without changing the profile shape: the control for
+  // the radial-mismatch experiment, where matching the true total must not fix a misplacement.
+  if (kind === 'nrc') return new CascadeClosure3(modes3(K), a ? { attenuation: NRC_DESIGN.attenuation * Number(a) } : {});
   if (kind === 'dynamic') return new DynamicSmagorinsky3(K, n);
   if (kind === 'chollet-lesieur') return new SpectralViscosity3(K);
   if (kind === 'spectral-dynamic') return new SpectralDynamic3(K);
