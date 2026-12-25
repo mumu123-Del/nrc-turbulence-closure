@@ -8,7 +8,13 @@ rows=d['rows']; dev=d['deviation']; pct=lambda v,n=1: f'{100*v:.{n}f}%'
 sc, sd = d['speedClosure'], d['speedDns']
 assert sc/sd > 1.25 and dev['linearWithClosureSpeed'] < dev['selfConsistentWithClosureSpeed']
 assert dev['speedRenormalisation'] > 0.6 and dev['spectralDistortionLinear'] < dev['spectralDistortionTwoThirds']
-assert d['designRatio'] < 0.6 and d['transmissionAtCutoff'] > 5 * math.exp(-4)
+assert d['designRatio'] < 0.6
+last_ratio = d['rows'][-1]['attenuation'] / d['rows'][0]['attenuation'] / d['rows'][-1]['linear']
+assert 1.6 < last_ratio < 2.6
+budget = json.load(open(f'{REPO}/results/flux-budget.json'))
+timestep = json.load(open(f'{REPO}/results/flux-budget-timestep.json'))
+offsets = [sum(r) / len(r) - 1 for r in (x['ratio'] for x in timestep['runs'])]
+assert offsets[0] > 0.08 and abs(offsets[-1]) < 0.015 and offsets == sorted(offsets, reverse=True)
 pick=[r for r in rows if round(r['fraction'],2) in (0.55,0.69,0.76,0.83,0.90,0.95,0.98)]
 first=rows[0]
 t=['| k/K | Q(k)−Q(k₀) | 实测衰减 A | 线性律（用 s_闭合） | **自洽律（本文）** | 线性律（用 s_DNS） | 实测谱比 E/E₀ | 实测速度比 s/s₀ | A^{1/3} |',
@@ -113,10 +119,10 @@ E(k)/E₀ = A^(2/3)          谱的畸变（因为 I = k³E，且 Π = sI）
 
 ## 顺带得到的两个定量事实
 
-- **实际透过率远高于设计值。** 在 k = 0.98K 处实测透过率是 {d['transmissionAtCutoff']:.2f}，而设计值 R = {math.exp(-4):.3f}，差约 {d['transmissionAtCutoff']/math.exp(-4):.0f} 倍。所以 [turbulence.md](turbulence.md) 参数表里"设计上约 1.8% 的拟能可以到达 K"只是名义值，实际约 {d['transmissionAtCutoff']:.0%}。
+- **同一波数上，实测通量是线性预言的 {last_ratio:.1f} 倍。** 在 k = {d['rows'][-1]['fraction']:.2f}K 处实测（归一后）{d['rows'][-1]['attenuation']/d['rows'][0]['attenuation']:.3f}，线性律预言 {d['rows'][-1]['linear']:.3f}。**更正：本文早先版本写的“实际透过率是设计值的约 8 倍”是错的**，它把 k = 0.98K 处的实测值和 k = K 处的设计值 R = {math.exp(-4):.3f} 相比，两者不在同一位置。而且由下面的收支恒等式，k = K 处的通量在任何闭合下都恒为零，R 本身无法这样测量。
 - **闭合系统性高估级流速度。** 它测到 {sc:.3f}，DNS 是 {sd:.3f}，偏高 {pct(sc/sd-1)}。原因是 LES 的 I = k³E 在窗口内偏低而通量相近。这使实际阻尼比"用 DNS 速度设计的层"强约三分之一。
 
-这两条都指向"层比设计的更强"，但**加大 ln(1/R) 并不改善预报**：[turbulence.md](turbulence.md) 的敏感性扫描里，ln(1/R) 从 4 改到 6 时，四类流动的误差变化在 −1.0% 到 +3.7% 之间，没有一致改善。也就是说 R 不是它被假定的那个杠杆；把透过率做准，未必让预报更准。这一点值得下一轮追查。
+这两条都指向“层比设计的更强或更弱”取决于怎么量：速度被高估使阻尼偏强，而层内通量又高于线性预言。[turbulence.md](turbulence.md) 的敏感性扫描里，改变 ln(1/R) 并不带来一致的改善。
 
 ## 这说明了什么
 
@@ -124,32 +130,35 @@ E(k)/E₀ = A^(2/3)          谱的畸变（因为 I = k³E，且 Π = sI）
 - 把 Kovasznay 闭合代入吸收层，得到的自洽解在数学上干净，在物理上错。错在它假设层内仍是局地平衡的级串；而层的作用恰恰是破坏局地平衡。
 - 一个可检验的理论被自己的数据否证，这比一个不可检验的"新框架"有用。本文的全部数字可由 `npm run layer` 复现。
 
-## 二维与三维的吸收偏差方向相反，原因在速度
+## 更正：“速度剖面解释了偏差符号”是循环论证
 
-[尺度空间传输](scale-space-transmission.md) 里的三维检验发现相反的迹象：实测通量衰减**快于**线性预言（层吸收过度），而这里二维是实测**慢于**预言（吸收不足）。两者用同一个公式，符号却相反。
+本文早先版本用层内实测速度 s(k) = Π/I（二维上升、三维下降）“解释”了两个维度里吸收偏差的符号相反。**这不是解释。** 统计稳态下 LES 有精确的收支恒等式
 
-`transmission` 命令现在也输出层内的逐壳层速度剖面。把两边都按层入口归一：
+```text
+Π(k) = Σ_{{|k'| > k}} 2 (r + ν|k'|² + μ) |ω̂|²
+```
 
-{{speed_table}}
+即通量由它上方被阻尼掉多少决定。于是 dlnΠ/dκ = −2 r_eff I/Π = −2 r_eff/s 按 s = Π/I 的定义**恒成立**：用实测 s 代入衰减公式，必然重现实测衰减，符号当然也对得上。它没有预言能力。
 
-- 二维：s 从入口一路上升到 {{speed2d_peak:.2f}} 倍（峰在 k/K = {{speed2d_arg:.2f}}），末端回落到 {{speed2d_end:.2f}} 倍，但整层都明显高于入口。
-- 三维：s 先平后降，k = 0.90K 处降到入口的 {{speed3d_90:.2f}} 倍，到截断处通量归零。
+数值核对（`npm run flux-budget`，二维，同一闭合）：通量与上方耗散之比随时间步缩小趋于 1。
 
-代入 A = exp(−2∫r/s) 就得到实测的符号：速度上升则同样的 r 吸收得更少（二维，实测 {{a2d:.3f}} 对预言 {{p2d:.3f}}，k = 0.98K）；速度下降则吸收得更多（三维，实测 {{a3d:.3f}} 对预言 {{p3d:.3f}}，k = 0.90K）。**所以两侧偏差方向相反不是矛盾，而是同一个公式对相反速度剖面的响应。**
+{{budget_table}}
 
-至于速度剖面为什么相反，目前只是猜想：二维闭合把吸收掉的能量全额归还给可分辨尺度，谱被托住而通量继续被驱动，s = Π/I 因此上升；三维没有归还项，阻尼直接削低 E，而 s ∝ √(k³E) 随之下降。要验证需要在三维里也加上能量归还项再测一次，这一轮没有做。
+默认步长下约 {{offset0}}% 的偏差是时间分裂误差（阻尼在每步末尾施加，层内 r·Δt 不小），不是恒等式不成立。预报误差对步长不敏感（此前在 CFL 0.7–2.5 上逐位几乎相同），但凡是用瞬时场做收支分析，都要记得这一项。
+
+因此仍然有效的只是“速度剖面是什么样”这个测量，以及对 Kovasznay 关系 Π ∝ I^(3/2) 的否证（那是关于 Π 与 I 的独立陈述）。**两个维度偏差符号相反的原因仍然未知。** 另外，三维的测量取自衰减中的 Taylor–Green 涡，收支里还有时间导数项；二维的参考通量来自无截断的 DNS，而 LES 在截断附近缺少部分三波相互作用——衰减比 A 把这个截断效应和吸收层混在了一起，这是本文检验设计本身的缺陷。
 
 ## 设计反射率 R 是杠杆吗
 
-上一条发现实际透过率是设计值的约 {{transmission_ratio}} 倍。要把透过率压回设计值，就得加大 ln(1/R)。`sensitivity` 命令把 ln(1/R) 从 2 扫到 12（每类流动一条 DNS，128² 网格，两个截断），结果是**加大反而更差**：
+上面发现层内通量高于线性预言。一个自然的想法是加大 ln(1/R) 来压低它。`sensitivity` 命令把 ln(1/R) 从 2 扫到 12（每类流动一条 DNS，128² 网格，两个截断），结果是**加大反而更差**：
 
 {{atten_table}}
 
 - 两类流动的极小值都在 ln(1/R) = 3–6 之间，与出厂值 4 相差不超过 1%。R 在一个较宽的范围内都无所谓。
-- 把 ln(1/R) 推到 12（足以补偿 {{transmission_ratio}} 倍的吸收不足）会让误差恶化 {{worst12}}%。
+- 把 ln(1/R) 推到 12会让误差恶化 {{worst12}}%。
 - 同一扫描里 p 的偏好方向相反（大尺度强迫偏好 p = 12，小尺度强迫偏好 p = 6），幅度都在 6% 以内，所以 p = 8 保持不变。
 
-**结论：R 不是精度目标，而是稳定性与鲁棒性参数。** 设计反射率的物理含义（"只有 1.8% 的拟能到达截断"）在实测中并不成立，把它做准也不会让预报更准。[turbulence.md](turbulence.md) 的参数表已据此加注。
+**结论：R 不是精度目标，而是稳定性与鲁棒性参数。** “只有 1.8% 的拟能到达截断”只是线性输运模型里的名义说法，无法直接测量；加大它并不让预报更准。[turbulence.md](turbulence.md) 的参数表已据此加注。
 
 数据：`results/sensitivity-attenuation.json`。
 
@@ -199,7 +208,30 @@ for L in levels:
 atten_table='\n'.join(rows).replace('| -','| −')
 worst12=max(sen[k]['variants']['ln(1/R) = 12'] for k in keys)
 assert worst12>5 and all(min(sen[k]['variants'][f'ln(1/R) = {L}'] for L in ('3','6'))<=1.0 for k in keys)
-transmission_ratio=d['transmissionAtCutoff']/math.exp(-4)
-doc=doc.replace('{speed_table}',speed_table).replace('{speed2d_peak:.2f}',f'{speed2d_peak:.2f}').replace('{speed2d_end:.2f}',f'{speed2d_end:.2f}').replace('{speed2d_arg:.2f}',f'{speed2d_arg:.2f}').replace('{speed3d_90:.2f}',f'{speed3d_90:.2f}').replace('{a2d:.3f}',f'{a2d:.3f}').replace('{p2d:.3f}',f'{p2d:.3f}').replace('{a3d:.3f}',f'{a3d:.3f}').replace('{p3d:.3f}',f'{p3d:.3f}').replace('{atten_table}',atten_table).replace('{worst12}',f'{worst12:.1f}').replace('{transmission_ratio}',f'{transmission_ratio:.0f}')
+rows_b=['| CFL | Δt | 通量 / 上方耗散（k = 23、29、35、38 的平均） |','|---:|---:|---:|']
+rows_b+=[f"| {x['cfl']} | {x['dt']:.5f} | {sum(x['ratio'])/len(x['ratio']):.3f} |" for x in timestep['runs']]
+doc=doc.replace('{budget_table}','\n'.join(rows_b)).replace('{offset0}',f'{100*offsets[0]:.0f}')
+doc=doc.replace('{speed_table}',speed_table).replace('{speed2d_peak:.2f}',f'{speed2d_peak:.2f}').replace('{speed2d_end:.2f}',f'{speed2d_end:.2f}').replace('{speed2d_arg:.2f}',f'{speed2d_arg:.2f}').replace('{speed3d_90:.2f}',f'{speed3d_90:.2f}').replace('{a2d:.3f}',f'{a2d:.3f}').replace('{p2d:.3f}',f'{p2d:.3f}').replace('{a3d:.3f}',f'{a3d:.3f}').replace('{p3d:.3f}',f'{p3d:.3f}').replace('{atten_table}',atten_table).replace('{worst12}',f'{worst12:.1f}')
+rf=json.load(open(f'{REPO}/results/resolved-flux.json'))
+fr={r['k']:r for r in rf['rows']}
+assert all(fr[k]['ratio']>0.93 for k in (18,23,29,32)) and fr[38]['ratio']<0.7 and fr[41]['ratio']<0.35
+assert all(v<0.95 for k in (38,40,41) for v in fr[k]['seeds'])
+ft=['| k | k/K | LES 通量 | 滤波 DNS 通量（同样截断在 K） | 比值 | 三个种子 |','|---:|---:|---:|---:|---:|---|']
+ft+=[f"| {r['k']} | {r['k']/rf['K']:.2f} | {r['les']:.2f} | {r['filteredDns']:.2f} | {r['ratio']:.2f} | {', '.join(f'{v:.2f}' for v in r['seeds'])} |" for r in rf['rows']]
+section="""## 用正确的参照重测：层在顶端阻尼过强
+
+上面的检验把 LES 通量与**全分辨率** DNS 通量相比，混入了截断本身的效应。LES 能表示的只有 |k| ≤ K 内部的三波相互作用，所以公平的参照是：把同一时刻的 DNS 场截断到 K，再算它携带的通量。同样的种子、同样的时刻（`npm run resolved-flux`）：
+
+"""+'\n'.join(ft)+"""
+
+- 在 0.43K–0.76K，两者相差不超过 7%。
+- 偏差集中在顶端：0.90K 处 LES 只有参照的 """+f"{fr[38]['ratio']:.0%}"+"""，0.98K 处只有 """+f"{fr[41]['ratio']:.0%}"+"""，三个种子一致。
+- 因此相对真值，**吸收层在顶端阻尼过强**。本文前面“实测通量高于线性预言”只说明线性输运模型高估了衰减，**不**说明层吸收不足。
+- 这是先验意义上的比较：它不说明减弱阻尼会改善预报。敏感性扫描里 ln(1/R) = 3 与 4 的预报误差相差约 1%。
+- k ≤ 12 处比值 0.88–0.90，种子间差异大（0.82–1.01），这里不解读。
+
+"""
+assert '## 限制' in doc
+doc=doc.replace('## 限制',section+'## 限制',1)
 open(f'{REPO}/docs/absorbing-layer.md','w').write(doc)
 print('doc chars',len(doc))
