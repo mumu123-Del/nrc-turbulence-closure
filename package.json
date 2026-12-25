@@ -33,7 +33,8 @@
     "doc:forced-3d": "python3 scripts/doc-kovasznay.py",
     "order-control": "node --import tsx scripts/order-control.ts",
     "radial-2d": "node --import tsx scripts/radial-2d.ts",
-    "doc:radial": "python3 scripts/doc-radial-mismatch.py"
+    "doc:radial": "python3 scripts/doc-radial-mismatch.py",
+    "layer-scan": "node --import tsx scripts/layer-scan.ts"
   },
   "description": "无反射级串闭合（NRC）：二维湍流的免调参次网格闭合",
   "engines": {
