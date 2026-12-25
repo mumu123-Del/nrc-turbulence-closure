@@ -8,13 +8,13 @@ for path in glob.glob('results/basis/d*-n*.json'):
 rows.sort(key=lambda r: (r['d'], r['n']))
 tables = {}
 
-out = ['| d | 网格 | 截断 K | 初始能量 | t = 3 的能量 | 能量损失 | 非线性项做功 | 步数 | 耗时 |', '|---:|---|---:|---:|---:|---:|---:|---:|---:|']
+out = ['| d | 网格 | 截断 K | 初始能量 | 终时刻 | 终能量 | 能量损失 | 非线性项做功 | 步数 | 耗时 |', '|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|']
 for r in rows:
     first, last = r['rows'][0], r['rows'][-1]
     initial = r.get('initialEnergy', first['energy'])
     span = r.get('span', r['rows'][-1]['time'])
     K = (r['n'] - 1) // 3
-    out.append(f"| {r['d']} | {r['n']} | {K} | {initial:.4f} | {last['energy']:.4f} | {100 * (1 - last['energy'] / initial):.1f}% | {max(abs(x['nonlinearPower']) for x in r['rows']):.1e} | {last['steps']} | {r.get('seconds', 0):.0f} s |")
+    out.append(f"| {r['d']} | {r['n']} | {K} | {initial:.4f} | {last['time']:.2f} | {last['energy']:.4f} | {100 * (1 - last['energy'] / initial):.1f}% | {max(abs(x['nonlinearPower']) for x in r['rows']):.1e} | {last['steps']} | {r.get('seconds', 0):.0f} s |")
 tables['runs'] = '\n'.join(out)
 
 out = ['| d | 网格 | 能谱斜率（后半段） | 最终总能量中高波数份额 |', '|---:|---|---:|---:|']
