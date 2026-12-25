@@ -438,6 +438,41 @@ assert.equal(horizon([1, 0.95, 0.93], 0.5, 0.9), 1);
   assert.equal(three.verified, 3, 'independent verification');
   // d = 4, 5, 6 need more samples than pairs and are too slow for a regression test;
   // they are covered by results/invariants/ and scripts/invariants.ts.
+  // The closed forms of the absorbing layer: both must solve the transport ODE they were derived
+  // from, dA/dkappa = -(2 r/s0) A^q, with q = 1 for the linear model and q = 2/3 for the
+  // self-consistent one. This checks the algebra of docs/absorbing-layer.md, not the physics.
+  const order = 8;
+  const K = 42;
+  const r0 = 6;
+  const s0 = 1.2;
+  const rate = (k: number) => r0 * (k / K) ** (2 * order);
+  const steps = 200000;
+  for (const [name, exponent, closed] of [
+    ['linear', 1, (q: number) => Math.exp((-2 * q) / s0)],
+    ['self-consistent', 2 / 3, (q: number) => Math.max(0, 1 - (2 * q) / (3 * s0)) ** 3],
+  ] as const) {
+    let A = 1;
+    let Q = 0;
+    let worst = 0;
+    for (let i = 0; i < steps; i++) {
+      const k = K * (0.5 + 0.5 * (i / steps));
+      const dkappa = (0.5 * K) / k / steps;
+      A -= ((2 * rate(k)) / s0) * A ** exponent * dkappa;
+      Q += rate(k) * dkappa;
+      // Compare only where the closed form is still meaningful.
+      const target = closed(Q);
+      if (i % 20000 === 19999 && target > 1e-6) worst = Math.max(worst, Math.abs(A / target - 1));
+    }
+    assert.ok(worst < 1e-4, `${name} closed form deviates by ${worst}`);
+  }
+  // The design rules: both reach the prescribed transmission at the cutoff.
+  const R = Math.exp(-4);
+  const linearRule = (p: number) => p * s0 * Math.log(1 / R);
+  const selfConsistentRule = (p: number) => 3 * p * s0 * (1 - R ** (1 / 3));
+  // Q(K) for r = r0 (k/K)^2p is r0/(2p).
+  assert.ok(Math.abs(Math.exp((-2 * (linearRule(order) / (2 * order))) / s0) - R) < 1e-12);
+  assert.ok(Math.abs((1 - (2 * (selfConsistentRule(order) / (2 * order))) / (3 * s0)) ** 3 - R) < 1e-12);
+  assert.ok(selfConsistentRule(order) / linearRule(order) < 0.56);
 }
 
 console.log('turbulence regression passed');
