@@ -26,7 +26,7 @@ cd nrc-turbulence-closure && npm ci && npm test
 
 ## 待办，按价值排序
 
-**本轮新增（形状—强度对照，已完成 32³）**：`docs/order-control.md`、`scripts/order-control.ts`、`src/lib/turbulence/orderControl.ts`。结论：固定 r(K) 后 p 仍决定阻尼向低波数延伸的宽度，p=1/2 过强，p=4 较平衡，p=8 保留顶端堆积；不要把之前“降低 p 更好”解释成纯形状效应。64³ 可运行 `npm run order-control -- 64 36`，结果写入 `results/order-control-n64.json`，再跑 `python3 scripts/doc-order-control.py`。
+**本轮新增（形状—强度对照，32³ 与 64³ 已完成）**：`docs/order-control.md`、`scripts/order-control.ts`、`scripts/doc-order-control.py`、`src/lib/turbulence/orderControl.ts`，数据 `results/order-control-n{32,64}.json`。固定截断处阻尼率 r(K) 后，p 仍决定阻尼向低波数延伸的宽度：p=1 抹掉可分辨段，p=2 谱过陡（64³ 斜率 −2.45），p=4 较平衡，p=8 保留顶端堆积。不存在“只改形状”的中立归一化；下一步若继续，应把顶端强度 r(K) 与宽度/曲率作为两个独立参数扫描，而不是只扫 p。
 
 **下一步建议（本轮新增）**
 
