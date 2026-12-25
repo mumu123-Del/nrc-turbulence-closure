@@ -6,7 +6,7 @@
 - `cover.cpp`：对称子空间（余弦/正弦基）+ 振幅级数 + 对称化 Leray 常数。
 - [0, 14] 全覆盖（`results/coverage.json`），`verify.sh` 复算 31/31（4 核约 2.5 分钟），`selftest.cpp` 通过。
 - 证明 `PROOF.md`（由 `report.py` 从 `PROOF.template.md` 生成，改模板）。
-- 展示页源码快照 `webapp/`（Next.js + Drizzle + PostgreSQL）。
+- 展示页源码快照 `webapp-snapshot.tar.gz`（Next.js + Drizzle + PostgreSQL；解压后 `npm ci && npx drizzle-kit push && npm run build && npm start`）。
 
 ## 待办，按价值
 1. **验证强度**：用区间算术（或 MPFR / Rust 二次实现）复算 31 个证书；目前只有一套实现（旧 `certify.cpp` 只在 A = 3、6、10 三点交叉）。
