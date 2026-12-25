@@ -1,0 +1,11 @@
+{"check":"basis","d":2,"worstOrthogonality":2.220446049250313e-16,"worstSolenoidal":2.220446049250313e-16,"worstProjection":2.220446049250313e-16}
+{"check":"basis","d":3,"worstOrthogonality":2.220446049250313e-16,"worstSolenoidal":2.220446049250313e-16,"worstProjection":1.1102230246251565e-16}
+{"check":"basis","d":4,"worstOrthogonality":2.220446049250313e-16,"worstSolenoidal":4.440892098500626e-16,"worstProjection":2.220446049250313e-16}
+{"check":"basis","d":5,"worstOrthogonality":2.220446049250313e-16,"worstSolenoidal":4.440892098500626e-16,"worstProjection":2.220446049250313e-16}
+{"check":"basis","d":6,"worstOrthogonality":2.220446049250313e-16,"worstSolenoidal":4.440892098500626e-16,"worstProjection":4.440892098500626e-16}
+{"check":"basis","d":8,"worstOrthogonality":4.440892098500626e-16,"worstSolenoidal":4.440892098500626e-16,"worstProjection":3.0531133177191805e-16}
+{"check":"solver","d":2,"n":16,"initialEnergy":0.5000000000000003,"nonlinearPower":-6.526897078362737e-17,"budgetResiduals":[0.00003380338391330434,0.000008452341364145645]}
+{"check":"solver","d":3,"n":16,"initialEnergy":0.4999999999999982,"nonlinearPower":7.653789711389858e-18,"budgetResiduals":[0.00006519585007130668,0.000016301647707277232]}
+{"check":"solver","d":4,"n":16,"initialEnergy":0.5000000000000046,"nonlinearPower":-5.419030922913315e-17,"budgetResiduals":[0.00007147091469967988,0.00001787103753423867]}
+{"check":"solver","d":5,"n":8,"initialEnergy":0.5000000000000001,"nonlinearPower":-2.3852447794681098e-18,"budgetResiduals":[0.000003569626958142044,8.924108753624367e-7]}
+{"check":"solver","d":6,"n":8,"initialEnergy":0.4999999999999974,"nonlinearPower":-2.1751806085490433e-18,"budgetResiduals":[0.00000437675944813069,0.0000010941936383615963]}

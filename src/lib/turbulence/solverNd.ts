@@ -136,8 +136,8 @@ export class SolverNd {
   }
 
   /** The velocity on the grid; valid until the next call that transforms. */
-  velocity(): Float64Array[] {
-    this.toPhysical(this.state);
+  velocity(u: Float64Array[] = this.state): Float64Array[] {
+    this.toPhysical(u);
     return this.physical;
   }
 
@@ -277,7 +277,8 @@ export class SolverNd {
   }
 
   /** u on the grid, two real components per transform. */
-  private toPhysical(u: Float64Array[]) {
+  /** Inverse FFT of an arbitrary spectral state, in the solver's grid layout. */
+  toPhysical(u: Float64Array[]) {
     const { d, count, at, re, im, fft, physical } = this;
     for (let a = 0; a < d; a += 2) {
       const b = a + 1 < d ? a + 1 : -1;
@@ -298,7 +299,8 @@ export class SolverNd {
   }
 
   /** −P ∂_j(u_i u_j), truncated. */
-  private tendency(u: Float64Array[], out: Float64Array[]) {
+  /** Nonlinear, projected, truncated tendency of an arbitrary spectral state. */
+  tendency(u: Float64Array[], out: Float64Array[]) {
     const { d, count, at, minus, re, im, fft, physical, pairs, k } = this;
     this.toPhysical(u);
     for (let a = 0; a < d; a++) out[a].fill(0);
