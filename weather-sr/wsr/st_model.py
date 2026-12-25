@@ -258,7 +258,21 @@ def predict(D, model, idx, batch=16384):
     return torch.cat(out)
 
 
-def train(D, use_nbr, use_own, seed=0, steps=6000, batch=1024, log=""):
+def thin_network(nb, p=0.5, lo=10.0, hi=3000.0):
+    """Sparsity augmentation: for a random part of the batch pretend no station reports
+    within a random radius (log-uniform), so the head learns when to ignore neighbours."""
+    B = len(nb)
+    radius = torch.exp(torch.rand(B) * np.log(hi / lo) + np.log(lo))
+    radius = torch.where(torch.rand(B) < p, radius, torch.zeros(B))[:, None]
+    dist = torch.expm1(nb[..., 4]) * 25
+    gone = dist < radius
+    nb = nb.clone()
+    nb[..., :4] = nb[..., :4].masked_fill(gone[..., None], 0.0)
+    nb[..., 4] = torch.log1p(torch.maximum(dist, radius) / 25)
+    return nb
+
+
+def train(D, use_nbr, use_own, seed=0, steps=6000, batch=1024, log="", augment=False):
     torch.manual_seed(seed)
     model = Head(use_nbr, use_own)
     tr = D.samples("train", D.train_st)
@@ -269,7 +283,10 @@ def train(D, use_nbr, use_own, seed=0, steps=6000, batch=1024, log=""):
     best, state, start = 1e9, None, time.time()
     for step in range(steps):
         b = tr[torch.randint(len(tr), (batch,))]
-        x = apply_head(members_of(D, b), *model(*features(D, b, use_nbr, use_own)))
+        base, nb, own = features(D, b, use_nbr, use_own)
+        if augment:
+            nb = thin_network(nb)
+        x = apply_head(members_of(D, b), *model(base, nb, own))
         loss = fair_crps(x, target_of(D, b)).mean()
         opt.zero_grad()
         loss.backward()
@@ -323,7 +340,7 @@ def linear_baseline(D, idx_fit, own):
     def run(idx):
         out = torch.empty(len(idx), members_of(D, idx[:1]).shape[1])
         for k in range(len(D.leads)):
-            at = torch.flatnonzero(idx[:, 1] == k)
+            at = torch.nonzero(idx[:, 1] == k).flatten()
             for i in range(0, len(at), 16384):
                 j = at[i:i + 16384]
                 shift = (design(idx[j]) @ coefs[k]).float()
@@ -404,6 +421,8 @@ VARIANTS = {
     "geo": (False, False),
     "oceq": (True, False),
     "oceq_own": (True, True),
+    "oceq_aug": (True, False),  # oceq trained with sparsity augmentation
+    "oceq_own_aug": (True, True),
 }
 
 
@@ -428,7 +447,7 @@ def evaluate(D, args, variants, stations_eval):
         use_nbr, use_own = VARIANTS[name]
         xs, seed_crps = [], []
         for seed in range(args.seeds):
-            model = train(D, use_nbr, use_own, seed, args.steps, log=f"{name}/{seed}")
+            model = train(D, use_nbr, use_own, seed, args.steps, log=f"{name}/{seed}", augment=name.endswith("_aug"))
             x = predict(D, model, te)
             seed_crps.append(float(fair_crps(x, y).mean()))
             xs.append(x)
@@ -442,6 +461,8 @@ def evaluate(D, args, variants, stations_eval):
     for name in scores:
         if name != "wn2_lapse":
             ci[name] = reduction_ci(D, te, scores[name]["crps"], scores["wn2_lapse"]["crps"])
+    if "geo" in scores and "oceq_aug" in scores:
+        ci["oceq_aug_vs_geo"] = reduction_ci(D, te, scores["oceq_aug"]["crps"], scores["geo"]["crps"])
     if "geo" in scores and "oceq" in scores:
         ci["oceq_vs_geo"] = reduction_ci(D, te, scores["oceq"]["crps"], scores["geo"]["crps"])
         ci["oceq_vs_linear_nbr"] = reduction_ci(D, te, scores["oceq"]["crps"], scores["linear_nbr"]["crps"])
@@ -473,6 +494,72 @@ def refresh_experiment(args):
         json.dump(out, f, indent=1)
 
 
+def ablation_experiment(args):
+    """Which part of the observation input carries the gain?"""
+    global K
+    out = {}
+    for name, k, drop in [("full", 8, None), ("latest_only", 8, "bias"), ("bias_only", 8, "d0"),
+                          ("k3", 3, None), ("k16", 16, None)]:
+        K = k
+        D = Data(args.data)
+        if drop:
+            getattr(D, drop)[:] = np.nan  # the tensors share this memory
+        te = D.samples("test", np.flatnonzero(D.unseen))
+        model = train(D, True, False, 0, args.steps, log=f"ablation/{name}")
+        out[name] = summarise(D, te, per_sample(predict(D, model, te), target_of(D, te)))
+        with open(f"{args.out}/station_ablation.json", "w") as f:
+            json.dump(out, f, indent=1)
+    K = 8
+
+
+def aug_experiment(args):
+    """Sparsity augmentation.  Designed after seeing the plain head fail on the held-out
+    Europe region, so Europe is a development case; the southern hemisphere is the check."""
+    out = {}
+    for split in ("southern", "europe", "main"):
+        D = Data(args.data, heldout_region=REGIONS.get(split))
+        te = D.samples("test", np.flatnonzero(D.unseen))
+        y = target_of(D, te)
+        runs = [("geo", 3), ("oceq", 3), ("oceq_aug", 3)]
+        if split == "main":
+            runs.append(("oceq_own_aug", 1))
+        scores, row = {}, {}
+        for name, seeds in runs:
+            per_seed, first = [], None
+            for seed in range(seeds):
+                model = train(D, *VARIANTS[name], seed, args.steps, log=f"aug/{split}/{name}/{seed}",
+                              augment=name.endswith("_aug"))
+                x = predict(D, model, te)
+                per_seed.append(per_sample(x, y))
+                if first is None:
+                    first = x
+                    if split == "main" and args.weights and name.endswith("_aug"):
+                        torch.save({"state": model.state_dict(), "use_nbr": True, "use_own": model.use_own},
+                                   f"{args.weights}/{name}_s0.pt")
+            # seed-averaged per-sample scores
+            scores[name] = {k: np.mean([s[k] for s in per_seed], 0) for k in per_seed[0]}
+            row[name] = summarise(D, te, scores[name])
+            row[name]["box"] = box_mean_crps(D, te, first, y)
+            row[name]["seed_crps"] = [float(s["crps"].mean()) for s in per_seed]
+        base = per_sample(members_of(D, te), y)
+        row["wn2_lapse"] = summarise(D, te, base)
+        cmp = {"oceq_aug_vs_geo": reduction_ci(D, te, scores["oceq_aug"]["crps"], scores["geo"]["crps"]),
+               "oceq_vs_geo": reduction_ci(D, te, scores["oceq"]["crps"], scores["geo"]["crps"])}
+        for name in scores:
+            cmp[name] = reduction_ci(D, te, scores[name]["crps"], base["crps"])
+        near = D.dist[:, 0][te[:, 2].numpy()]
+        bins = {}
+        for lo, hi in [(0, 25), (25, 50), (50, 100), (100, 250), (250, 1000), (1000, 20000)]:
+            m = (near >= lo) & (near < hi)
+            if m.sum() > 500:
+                bins[f"{lo}-{hi}"] = {"n": int(m.sum()), "wn2_lapse": float(base["crps"][m].mean()),
+                                      **{k: float(v["crps"][m].mean()) for k, v in scores.items()}}
+        out[split] = {"scores": row, "reductions": cmp, "by_distance_km": bins,
+                      "unseen_stations": int(D.unseen.sum()), "median_nearest_km": float(np.median(D.dist[D.unseen, 0]))}
+        with open(f"{args.out}/station_aug.json", "w") as f:
+            json.dump(out, f, indent=1)
+
+
 REGIONS = {"europe": (35, 72, -12, 40), "southern": (-90, -10, -180, 180)}
 
 
@@ -483,16 +570,20 @@ def main():
     p.add_argument("--weights", default="weights/station")
     p.add_argument("--seeds", type=int, default=3)
     p.add_argument("--steps", type=int, default=6000)
-    p.add_argument("--experiment", default="main", choices=["main", "refresh", *REGIONS])
+    p.add_argument("--experiment", default="main", choices=["main", "refresh", "ablation", "aug", *REGIONS])
     args = p.parse_args()
-    torch.set_num_threads(4)
+    torch.set_num_threads(int(os.environ.get("THREADS", 2)))
     os.makedirs(args.out, exist_ok=True)
     meta = {}
     if args.experiment == "refresh":
         return refresh_experiment(args)
+    if args.experiment == "ablation":
+        return ablation_experiment(args)
+    if args.experiment == "aug":
+        return aug_experiment(args)
     if args.experiment == "main":
         D = Data(args.data)
-        res = evaluate(D, args, list(VARIANTS), np.flatnonzero(D.unseen))
+        res = evaluate(D, args, ["geo", "oceq", "oceq_own"], np.flatnonzero(D.unseen))
         seen = D.samples("test", D.train_st)
         meta["train_stations"] = int((~D.unseen).sum())
     else:

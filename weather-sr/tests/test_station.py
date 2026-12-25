@@ -1,4 +1,5 @@
 """Causality, leakage and coherence checks for the station head (synthetic data)."""
+import argparse
 import os
 import tempfile
 import unittest
@@ -103,6 +104,19 @@ class StationTests(unittest.TestCase):
         y = m.target_of(self.D, te)
         self.assertLess(m.fair_crps(m.predict(self.D, obs, te), y).mean(),
                         m.fair_crps(m.predict(self.D, geo, te), y).mean() * 1.02)
+
+    def test_thinning_only_removes_neighbours_inside_the_radius(self):
+        idx = self.D.samples("test", np.flatnonzero(self.D.unseen))[:64]
+        _, nb, _ = m.features(self.D, idx, True, False)
+        out = m.thin_network(nb, p=1.0, lo=2999.0, hi=3000.0)
+        self.assertEqual(float(out[..., :4].abs().sum()), 0.0)
+        torch.testing.assert_close(m.thin_network(nb, p=0.0), nb)
+
+    def test_full_evaluation_runs(self):
+        args = argparse.Namespace(seeds=1, steps=500, weights="")
+        res = m.evaluate(self.D, args, ["geo", "oceq"], np.flatnonzero(self.D.unseen))
+        self.assertIn("linear_nbr", res["scores"])
+        self.assertIn("oceq_vs_geo", res["reduction_vs_wn2_lapse"])
 
 
 if __name__ == "__main__":
