@@ -1,5 +1,6 @@
 // node --import tsx scripts/turbulence-regression.ts
 import assert from 'node:assert/strict';
+import { closure3 } from '../src/lib/turbulence/closures3';
 import { FluxBalanceClosure } from '../src/lib/turbulence/afsc';
 import { KAPPA, localSpeed } from '../src/lib/turbulence/speedlaw';
 import { DualBalanceClosure, JansenHeldClosure, NRC_DESIGN, NonReflectingClosure } from '../src/lib/turbulence/closures';
@@ -531,6 +532,32 @@ assert.equal(horizon([1, 0.95, 0.93], 0.5, 0.9), 1);
     if (returnEnergy) assert.ok(Math.abs(weighted) < 1e-10 * scale, `3-D energy residual ${weighted / scale}`);
     else assert.ok(weighted > 0.05 * scale, `3-D without return should drain energy, got ${weighted / scale}`);
   }
+}
+
+{
+  // `nrc:<gain>` must scale the whole profile by exactly <gain> and leave the default unchanged.
+  const plain = closure3('nrc', 21, 64)!;
+  const scaled = closure3('nrc:0.25', 21, 64)!;
+  const solver = new Solver3({ n: 64, K: 21, flow: { viscosity: 0.004 }, closure: plain });
+  const u = solver.physicalVelocity();
+  const dx = (2 * Math.PI) / 64;
+  for (let ix = 0; ix < 64; ix++) for (let iy = 0; iy < 64; iy++) for (let iz = 0; iz < 64; iz++) {
+    const j = (ix * 64 + iy) * 64 + iz;
+    u[0][j] = Math.sin(ix * dx) * Math.cos(iy * dx) * Math.cos(iz * dx);
+    u[1][j] = -Math.cos(ix * dx) * Math.sin(iy * dx) * Math.cos(iz * dx);
+    u[2][j] = 0;
+  }
+  solver.loadPhysical(u);
+  solver.advance(1, 2, 0.04);
+  // Both closures see the same state; only the design constant differs.
+  plain.prepare(solver, 0.01);
+  scaled.prepare(solver, 0.01);
+  const a = plain.damping();
+  const b = scaled.damping();
+  assert.ok(a.length === b.length && a.some((v) => v > 0));
+  let worst = 0;
+  for (let m = 0; m < a.length; m++) if (a[m] > 0) worst = Math.max(worst, Math.abs(b[m] / a[m] - 0.25));
+  assert.ok(worst < 1e-12, `gain does not scale the profile uniformly: ${worst}`);
 }
 
 console.log('turbulence regression passed');

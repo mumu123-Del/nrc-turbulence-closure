@@ -174,6 +174,8 @@ function les(id: string, n: number, specs: string[]) {
       rows.push({
         time: solver.time, error: Math.sqrt(difference / norm), spectrumError: Math.sqrt(spectral / K),
         energy: total(model) / total(exact), tail: total(model.subarray(Math.ceil(0.75 * K))) / total(exact.subarray(Math.ceil(0.75 * K))),
+        // Energy in the band below the absorbing layer, where the p = 8 profile barely acts.
+        mid: total(model.subarray(Math.ceil(0.5 * K), Math.floor(0.8 * K) + 1)) / total(exact.subarray(Math.ceil(0.5 * K), Math.floor(0.8 * K) + 1)),
         resolvedEnergy: total(model),
       });
     }
