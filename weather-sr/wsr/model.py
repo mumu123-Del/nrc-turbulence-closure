@@ -11,7 +11,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from .ops import FACTOR, project, smooth_up
+from .ops import FACTOR, project, project_smooth, smooth_up
 
 N_VARS, N_BASIS, Z_DIM, N_NOISE = 4, 5, 16, 8
 
@@ -38,10 +38,11 @@ class Block(nn.Module):
 
 class Downscaler(nn.Module):
     def __init__(self, constrain=True, prior=True, dtr=True, noise=False, width=48,
-                 dilations=(1, 2, 4, 1, 2, 4)):
+                 dilations=(1, 2, 4, 1, 2, 4), smooth=False):
         super().__init__()
         self.config = dict(constrain=constrain, prior=prior, dtr=dtr, noise=noise,
-                           width=width, dilations=list(dilations))
+                           width=width, dilations=list(dilations), smooth=smooth)
+        self.smooth = smooth
         self.constrain, self.prior, self.dtr, self.noise = constrain, prior, dtr, noise
         # base(4) + static(7) + time(4) + upslope(1) + prior(4), folded 2x2
         self.stem = nn.Conv2d((4 + 7 + 4 + 1 + 4) * 4, width, 3, padding=1)
@@ -87,7 +88,7 @@ class Downscaler(nn.Module):
             r = r + (a * phi[:, None]).sum(2)
         y = base_n + (prior_res + r) * res_std
         if self.constrain:
-            y = project(y, coarse_n, w)
+            y = (project_smooth if self.smooth else project)(y, coarse_n, w)
         return y
 
 

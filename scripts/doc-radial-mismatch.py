@@ -8,6 +8,7 @@ import json, os
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 rad = json.load(open(f'{REPO}/results/radial-mismatch.json'))['runs']
 les = [json.loads(l) for l in open(f'{REPO}/results/radial-les.jsonl') if l.startswith('{')]
+two = json.load(open(f'{REPO}/results/radial-2d.json'))['results']
 pct = lambda v, n=0: f'{100 * v:.{n}f}%'
 
 # ---- the misplacement is general, not a single case
@@ -60,6 +61,32 @@ shape = [(v['case'], v['n'], mid(v)) for v in reference]
 assert all(m < 1.0 for _, _, m in shape), shape
 coarse = {(r['case'], r['n']): mid(r) for r in les if r['closure'] == 'none'}
 assert coarse[('iso-1', 32)] > 1.3 and coarse[('iso-1', 64)] < 1.1
+
+# ---- two dimensions: the same comparison on the invariant that actually cascades there
+assert len(two) >= 3
+separated = [r for r in two if r['flow'] in ('forced', 'decay')]
+assert separated and all(r['lossTop'] > 0.8 for r in separated)
+assert all(abs(r['lossBelowLayer']) < 0.15 for r in separated)
+# With the forcing inside the resolved range the true loss is less concentrated.
+mixed = [r for r in two if r['flow'] == 'small' and r['K'] > 21]
+assert mixed and all(r['lossTop'] < 0.6 for r in mixed)
+for r in two:
+    # The return term makes the below-layer drain negative (a net gain) in the degenerate
+    # small-scale-forced case, where the forcing sits at the cutoff; the magnitude stays small.
+    assert abs(r['drainBelowLayer']) < 0.55, r
+    assert abs(r['energyDrain']) < 1e-12 * max(1.0, abs(r['totalLoss'])), r   # energy neutral
+degenerate = [r for r in two if r['flow'] == 'small' and r['K'] == 21]
+assert degenerate and degenerate[0]['drainBelowLayer'] < -0.4
+two_top = [r['lossTop'] for r in separated]
+two_drain = [r['drainTop'] for r in separated]
+shown = [r for r in two if r['K'] == 42]
+assert len(shown) >= 3 and len(two) >= 9
+two_table = ['| 流动 | 种子 | 拟能总量比 | 层下份额（真值） | 层下份额（NRC） | 顶端 3 壳（真值） | 顶端 3 壳（NRC） |',
+             '|---|---:|---:|---:|---:|---:|---:|']
+for r in shown:
+    two_table.append(f"| {r['flow']} | {r['seed']} | {r['ratio']:.2f} | {r['lossBelowLayer']:.2f} | "
+                     f"{r['drainBelowLayer']:.2f} | {r['lossTop']:.2f} | {r['drainTop']:.2f} |")
+two_table = '\n'.join(two_table) + f'\n\n（表中为 K = 42；K = 21 与 63 的 {len(two) - len(shown)} 行在 `results/radial-2d.json` 里，断言覆盖全部 {len(two)} 行。净能量抽取全部小于 {max(abs(r["energyDrain"]) for r in two):.1e}。）'
 
 # ---- tables
 def a_priori_table(closure):
@@ -135,11 +162,28 @@ doc = f'''# 抽取过多与能量堆积并不矛盾：闭合把阻尼放错了�
 
 层下能量比一列是本文新加的指标（0.5K–0.8K 的能量与同截断 DNS 之比），此前只有 0.75K 以上的 `tail`，那一段恰好落在吸收层内，看不出层下的问题。
 
+## 二维：同一个剖面为什么在那里是对的
+
+三维的结论自然引出一个问题：同一个 p = 8 的剖面在二维工作得很好（[基准检验](turbulence.md)），是否也有错置？
+
+二维级串的是拟能，而 NRC 在那里**按构造是能量中性的**（归还项使净能量抽取为零，实测最大 {max(abs(r['energyDrain']) for r in two):.1e}），所以只能按拟能比较——这也正是该闭合设计要移除的量。用 512² DNS 与其截断场算出精确的次网格拟能损失（`scripts/radial-2d.ts`）：
+
+{two_table}
+
+- 在强迫远离截断的两类流动（大尺度强迫、自由衰减）里，二维真实的拟能损失**本来就集中在最顶端**：顶端 3 个壳层占 {min(two_top):.2f}–{max(two_top):.2f}，层下份额在 ±0.15 以内甚至为负（那里净得拟能）。
+- 小尺度强迫是例外：强迫波数 20 落在可分辨范围内，K = 42 与 63 时顶端份额降到 {min(r['lossTop'] for r in mixed):.2f}，与三维的上端重叠。所以这个对比只在强迫与截断分离良好时成立。
+- NRC 的抽取同样集中在顶端（{min(two_drain):.2f}–{max(two_drain):.2f}），层下份额的绝对值不超过 {max(abs(r['drainBelowLayer']) for r in two):.2f}。
+- 一个例外要说明：小尺度强迫在 K = 21 时（强迫波数 20 紧贴截断，即[基准检验](turbulence.md)记录的退化情形），层下份额为 {degenerate[0]['drainBelowLayer']:.2f}，即能量归还项在那里净**注入**拟能。该配置下级串测不出来、闭合靠下限运行，剖面本身没有意义。
+- **所以在二维（强迫与截断分离良好时），顶端集中不是缺陷而是正确答案**；在三维，同样的集中是缺陷，因为那里真实的能量损失有 {pct(min(r['realBelowLayer'] for r in nrc))}–{pct(max(r['realBelowLayer'] for r in nrc))} 发生在层下。
+- 二维的拟能总量比也有 {min(r['ratio'] for r in two):.1f}–{max(r['ratio'] for r in two):.1f}，即同样"总量偏大"，但预报仍然准确。这与三维的缩放检验一致：**放对位置比总量准确更重要。**
+
+需要说清一个不对等：两个维度是按各自的级串不变量比较的（二维拟能、三维能量），这是唯一有意义的比法——二维的净能量损失本就接近零，按能量分解得到的份额没有定义（脚本里表现为远大于 1 或负的数值）。因此"二维集中、三维分散"是就各自级串量而言的，不是同一权重下的直接对比。
+
 ## 这没有解决什么
 
 - 只诊断了 NRC 的径向错置，并证明"调总量"不是解法。**没有提出新的闭合**；形状正确的两个对照（斜率闭合、在线 EDQNM）来自[另一份研究](subgrid-3d.md)。
 - 先验比较作用在真值场上，其尾部比粗网格运行中的更满，所以总量比会偏高（这一点 [subgrid-3d.md](subgrid-3d.md) 已说明）。本文用的是同一批数，因此各闭合之间的比较不受影响。
-- 只有三维、四种流动、K = 10/14/21。二维的对应检查没有做。
+- 三维四种流动、K = 10/14/21；二维三种流动、K = 21/42/63。两个维度按不同不变量比较，见上。
 - 每种设置一次实现，没有误差棒。
 
 ## 复现
@@ -149,6 +193,7 @@ python3 scripts/radial-mismatch.py            # 先验径向对比，约 2 秒
 npm run subgrid-3d -- les iso-1 32 none nrc nrc:0.31 slope edqnm
 npm run subgrid-3d -- les iso-1 64 none nrc nrc:0.23 slope edqnm
 npm run subgrid-3d -- les iso-2 64 nrc nrc:0.24 slope
+npm run radial-2d -- forced 2               # 二维的拟能径向对比
 python3 scripts/doc-radial-mismatch.py
 ```
 

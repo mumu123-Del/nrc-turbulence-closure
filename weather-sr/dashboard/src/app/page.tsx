@@ -1,8 +1,13 @@
 import FieldViewer from "@/components/FieldViewer";
+import ForecastBoard, { FORECAST_METHODS } from "@/components/ForecastBoard";
 import ScoreBoard from "@/components/ScoreBoard";
 import { METHODS, REGIONS, VARIABLES } from "@/components/labels";
 import dressing from "@/data/dressing.json";
+import advanced from "@/data/advanced.json";
+import era5 from "@/data/fgn_era5.json";
+import t0 from "@/data/fgn_t0.json";
 import metrics from "@/data/metrics.json";
+import { getForecastScores } from "@/lib/forecast";
 import { getScores } from "@/lib/results";
 
 export const dynamic = "force-dynamic";
@@ -18,8 +23,58 @@ const COMPARISONS: [string, string][] = [
   ["ensemble_transfer vs cons_dtr", "集合均值 对比 单值网络"],
 ];
 
+function Cell({ change, low, high }: { change: number; low: number; high: number }) {
+  const tone = high < 0 ? "text-emerald-300" : low > 0 ? "text-rose-300" : "text-slate-500";
+  return (
+    <td className={`px-2 py-1.5 ${tone}`}>
+      {(100 * change).toFixed(1)}% [{(100 * low).toFixed(1)}, {(100 * high).toFixed(1)}]
+    </td>
+  );
+}
+
+function IntervalTable({ rows }: { rows: { label: string; value: Interval }[] }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[700px] text-xs tabular-nums">
+        <thead className="text-left text-slate-500">
+          <tr>
+            <th className="py-1 font-medium">对比（CRPS 相对变化，95% 区间）</th>
+            {Object.values(VARIABLES).map((v) => (
+              <th key={v.label} className="px-2 font-medium">{v.label}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ label, value }) => (
+            <tr key={label} className="border-t border-slate-800">
+              <td className="py-1.5 pr-2 text-slate-300">{label}</td>
+              {value.change.map((c, i) => (
+                <Cell key={i} change={c} low={value.low[i]} high={value.high[i]} />
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export default async function HomePage() {
   const scores = await getScores();
+  const forecasts = await getForecastScores();
+  const calibrationRows = [t0, era5].map((report) => ({
+    truth: report.truth === "t0" ? "真值：HRES 分析场" : "真值：ERA5",
+    rows: Object.entries(report.regions).flatMap(([region, r]) =>
+      Object.entries(r.vs_fgn as Record<string, Interval>).map(([method, value]) => ({
+        label: `${REGIONS[region]} · ${FORECAST_METHODS.calibration[method]}`,
+        value,
+      })),
+    ),
+  }));
+  const advancedRows = Object.entries(advanced.regions).flatMap(([region, r]) => [
+    { label: `${REGIONS[region]} · SEC 投影 对比 方块投影`, value: r._vs.sec_vs_block as Interval },
+    { label: `${REGIONS[region]} · 本框架 对比 FGN 配方`, value: r._vs.ours_vs_fgn_style as Interval },
+  ]);
   const significance = metrics.significance as Record<string, Record<string, Interval>>;
 
   const baseline = dressing as Record<string, Record<string, { ensemble: string; gaussian_crps: number[] }>>;
@@ -28,20 +83,73 @@ export default async function HomePage() {
   return (
     <main className="mx-auto max-w-5xl space-y-8 px-5 py-10">
       <header>
-        <p className="text-sm tracking-widest text-sky-400">NCTE · 守恒地形响应集合降尺度</p>
-        <h1 className="mt-2 text-3xl font-semibold text-white sm:text-4xl">气象场超分辨率：1.5° → 0.25°</h1>
+        <p className="text-sm tracking-widest text-sky-400">NCTE · 守恒地形响应集合降尺度与预报校准</p>
+        <h1 className="mt-2 text-3xl font-semibold text-white sm:text-4xl">气象超分辨率与 WeatherNext 2 真实预报检验</h1>
         <p className="mt-3 max-w-3xl text-slate-300">
           用公开 ERA5 再分析资料训练（2015–2018 年，东亚），在 2020–2021 年的 {metrics.test_samples} 个独立时次和两个未参与训练的区域上检验。
           放大倍数 6 倍，变量为 {Object.values(VARIABLES).map((v) => v.label).join("、")}。
         </p>
         <p className="mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-100">
-          这是降尺度研究，不是天气预报模型：输入是由真值平均得到的粗网格场。它<strong>没有</strong>与 WeatherNext 3 做过比较，
-          也不能声称超过它或任何业务预报系统。
+          本项目<strong>没有</strong>超过 WeatherNext 3，也没有和它比较过（它没有公开可比的预报数据）。第二轮做的是：
+          在公开的 WeatherNext 2（FGN）2022 年真实预报之上加一层后处理，以及用粗分辨率场加降尺度代替高分辨率输出。
+          本项目自己不含预报动力核心。
         </p>
       </header>
 
       <section className="card">
-        <h2 className="section-title">独立测试成绩</h2>
+        <h2 className="section-title">一、在 WeatherNext 2 真实预报上做校准</h2>
+        <p className="mb-4 text-sm text-slate-400">
+          WeatherNext 2 的前 8 个集合成员（共 64 个），2022 年 9–12 月 {t0.test_inits} 个起报时次。校准只用 1–8 月资料训练。
+          CRPS 使用对集合大小无偏的公平版本。
+        </p>
+        <ForecastBoard scores={forecasts} experiment="calibration" />
+        {calibrationRows.map((block) => (
+          <details key={block.truth} className="mt-4">
+            <summary className="cursor-pointer text-sm text-sky-300">显著性（三个时效平均）· {block.truth}</summary>
+            <div className="mt-2"><IntervalTable rows={block.rows} /></div>
+          </details>
+        ))}
+      </section>
+
+      <section className="card">
+        <h2 className="section-title">二、粗分辨率核心 + 守恒降尺度，能省多少、亏多少</h2>
+        <p className="mb-4 text-sm text-slate-400">
+          把 WeatherNext 2 每个成员平均到 1.5°（格点少 36 倍，用来模拟粗分辨率预报核心），再用我们约 30 万参数的降尺度器还原到 0.25°。
+          这只是模拟：真正在 1.5° 上训练和积分的预报模型，误差还会不同。
+        </p>
+        <ForecastBoard scores={forecasts} experiment="chain" />
+        <h3 className="mb-2 mt-6 text-sm font-medium text-slate-200">真实预报个例对比</h3>
+        <FieldViewer dir="fgn" />
+      </section>
+
+      <section className="card">
+        <h2 className="section-title">三、新组件消融（2020–2021，{advanced.test_times} 个时次）</h2>
+        <p className="mb-4 text-sm text-slate-400">
+          SEC（平滑精确守恒）投影用同一套权重和噪声直接替换原方块投影。“FGN 配方”是同等规模、同样数据和步数、
+          只用条件噪声加逐点 CRPS 训练的对照网络，它<strong>不是</strong> WeatherNext。
+        </p>
+        <IntervalTable rows={advancedRows} />
+        <h3 className="mb-2 mt-5 text-sm font-medium text-slate-200">集合离散度的网格纹（跨粗网格边界的跳变 / 网格内部跳变，1 为无纹理）</h3>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] text-sm tabular-nums">
+            <tbody>
+              {Object.entries(advanced.regions).flatMap(([region, r]) =>
+                ([["ours_block", "方块投影"], ["ours_sec", "SEC 投影"], ["fgn_style", "FGN 配方（无守恒）"]] as const).map(([key, label]) => (
+                  <tr key={region + key} className="border-t border-slate-800">
+                    <td className="py-1.5 pr-2 text-slate-300">{REGIONS[region]} · {label}</td>
+                    {r[key].edge_jump_ratio.map((v, i) => (
+                      <td key={i} className="px-2">{Object.values(VARIABLES)[i].label} {v.toFixed(2)}</td>
+                    ))}
+                  </tr>
+                )),
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="card">
+        <h2 className="section-title">第一轮：降尺度独立测试成绩</h2>
         <ScoreBoard scores={scores} />
       </section>
 
@@ -122,7 +230,7 @@ export default async function HomePage() {
       </section>
 
       <section className="card">
-        <h2 className="section-title">超分辨率样例</h2>
+        <h2 className="section-title">第一轮超分辨率样例（ERA5）</h2>
         <FieldViewer />
       </section>
 
@@ -131,13 +239,14 @@ export default async function HomePage() {
         <ul className="list-disc space-y-1 pl-5 text-sm text-slate-400">
           <li>输入是真值平均出的粗场；接到真实预报模式输出上的效果没有测过。</li>
           <li>集合均值的 RMSE 比同结构的单值网络高约 0–5%；单值网络在求均值误差上仍更好。</li>
-          <li>逐块守恒约束使集合离散度带有 1.5° 间隔的网格纹。</li>
+          <li>第一轮的逐块守恒约束会让集合离散度带网格纹；第三节给出了 SEC 投影的实测效果。</li>
+          <li>WeatherNext 2 实验只用了 64 个成员中的 8 个、4 个近地面变量、3 个区域、一年资料，检验的是格点分析场而不是站点观测。</li>
           <li>网络约 30 万参数，每个变体一个随机种子，4 个变量，没有降水。</li>
         </ul>
       </section>
 
       <footer className="pb-6 text-xs text-slate-500">
-        数据：ERA5（ECMWF / Copernicus），经 WeatherBench2 公开存储读取。成绩接口：<a className="underline" href="/api/results">/api/results</a>
+        数据：ERA5 与 HRES（ECMWF / Copernicus）；WeatherNext 2 预报 © Google LLC，CC BY 4.0；均经 WeatherBench2 公开存储读取。成绩接口：<a className="underline" href="/api/results">/api/results</a>
       </footer>
     </main>
   );
