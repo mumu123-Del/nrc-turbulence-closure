@@ -16,7 +16,7 @@ from learn.data import native, geometry, pack                    # noqa: E402
 from learn.evaluate import lut_fit, lut_apply, models, predict, design, RES   # noqa: E402
 from learn.model import load, OUT, B13                           # noqa: E402
 
-FRAMES = [dt.datetime(2026, 12, 18, 3, 0) + dt.timedelta(minutes=20 * i) for i in range(7)]
+FRAMES = [dt.datetime(2026, 12, 18, 3, 0) + dt.timedelta(minutes=40 * i) for i in range(4)]
 STEP = 0.15
 
 

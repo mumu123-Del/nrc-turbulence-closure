@@ -49,20 +49,23 @@ def models():
 
 @torch.no_grad()
 def predict(nets, s):
-    """Ensemble mean of quantiles (3,H,W) and cloud probability, tiled with a 24-pixel halo."""
+    """Ensemble mean of quantiles (3,H,W) and cloud probability.
+
+    Every tile has the same shape (edge-padded): the CPU convolution library caches per shape and
+    otherwise grows without bound."""
     x = features(s)
     H, W = x.shape[1:]
-    q, pc = np.zeros((3, H, W), np.float32), np.zeros((H, W), np.float32)
     S, M = 384, 24
+    x = np.pad(x, ((0, 0), (M, M + (-H) % S), (M, M + (-W) % S)), mode="edge")
+    q, pc = np.zeros((3, H, W), np.float32), np.zeros((H, W), np.float32)
     for r in range(0, H, S):
         for c in range(0, W, S):
-            r0, c0 = max(0, r - M), max(0, c - M)
-            t = torch.from_numpy(x[:, r0:r + S + M, c0:c + S + M])[None]
+            t = torch.from_numpy(np.ascontiguousarray(x[:, r:r + S + 2 * M, c:c + S + 2 * M]))[None]
+            h, w = min(S, H - r), min(S, W - c)
             for net in nets:
                 a, b = net(t)
-                h, w = min(S, H - r), min(S, W - c)
-                q[:, r:r + h, c:c + w] += a[0, :, r - r0:r - r0 + h, c - c0:c - c0 + w].numpy() / len(nets)
-                pc[r:r + h, c:c + w] += b[0, r - r0:r - r0 + h, c - c0:c - c0 + w].sigmoid().numpy() / len(nets)
+                q[:, r:r + h, c:c + w] += a[0, :, M:M + h, M:M + w].numpy() / len(nets)
+                pc[r:r + h, c:c + w] += b[0, M:M + h, M:M + w].sigmoid().numpy() / len(nets)
     return q, pc
 
 
@@ -171,39 +174,61 @@ def viirs_fetch():
 
 
 def viirs_samples(kind, lut, ms):
-    from learn.data import native, geometry, pack
-    scenes = {}
+    os.makedirs(f"{OUT}/viirs_rows", exist_ok=True)
     for p in sorted(glob.glob(f"{OUT}/viirs/{kind}_*.npz")):
-        v = np.load(p)
-        t = str(v["time"])
-        if t not in scenes:
-            try:
-                x, pix = native(dt.datetime.fromisoformat(t), EASIA)
-            except Exception as e:
-                print("FAILED", t, repr(e))
-                continue
-            la, cz = geometry(pix, x.shape[1:], EASIA)
-            s = dict(x=pack(x), lat=la, cz=cz)
-            preds = {n: predict(nets, s) for n, nets in ms.items()}
-            scenes[t] = (s, pix, preds)
-            shutil.rmtree(os.environ["SATFUSION_CACHE"], ignore_errors=True)
-        s, pix, preds = scenes[t]
-        H, W = s["lat"].shape
-
-        def at(h):
-            r, c = pix(v["lat"], v["lon"], h)
-            return np.clip(np.round(r).astype(int), 0, H - 1), np.clip(np.round(c).astype(int), 0, W - 1)
-
-        # one parallax rule for every method: place the cloud at the look-up-table height
-        hl = lut_apply(lut, s["x"][B13][at(0.0)] / 100)
-        idx = at(hl)
-        bt = s["x"][:, idx[0], idx[1]].astype(np.float32) / 100
-        row = dict(file=os.path.basename(p), time=t, truth=v["h"].astype(np.float32), LUT=lut_apply(lut, bt[B13]),
-                   bt=bt, lat=s["lat"][idx].astype(np.float32), cz=s["cz"][idx].astype(np.float32))
-        for n in ms:
-            row[n] = preds[n][0][1][idx]
-        row["M_lo"], row["M_hi"] = preds["M"][0][0][idx], preds["M"][0][2][idx]
+        done = f"{OUT}/viirs_rows/{os.path.basename(p)}"
+        if not os.path.exists(done):
+            for row in viirs_compute(kind, lut, ms):
+                name = row.pop("file")
+                np.savez(f"{OUT}/viirs_rows/{name}", name=name, **row)
+    for p in sorted(glob.glob(f"{OUT}/viirs_rows/{kind}_*.npz")):
+        row = {k: (str(v) if v.dtype.kind == "U" else v) for k, v in np.load(p).items()}
+        row["file"] = row.pop("name")
         yield row
+
+
+def viirs_compute(kind, lut, ms):
+    """One Himawari slot at a time; the networks run only on the window that holds the VIIRS pixels."""
+    from learn.data import native, geometry, pack
+    by_time = {}
+    for p in sorted(glob.glob(f"{OUT}/viirs/{kind}_*.npz")):
+        if os.path.exists(f"{OUT}/viirs_rows/{os.path.basename(p)}"):
+            continue
+        by_time.setdefault(str(np.load(p)["time"]), []).append(p)
+    for t, paths in by_time.items():
+        try:
+            x, pix = native(dt.datetime.fromisoformat(t), EASIA)
+        except Exception as e:
+            print("FAILED", t, repr(e), flush=True)
+            continue
+        la, cz = geometry(pix, x.shape[1:], EASIA)
+        x = pack(x)
+        shutil.rmtree(os.environ["SATFUSION_CACHE"], ignore_errors=True)
+        H, W = la.shape
+        for p in paths:
+            v = np.load(p)
+
+            def at(h):
+                r, c = pix(v["lat"], v["lon"], h)
+                return np.clip(np.round(r).astype(int), 0, H - 1), np.clip(np.round(c).astype(int), 0, W - 1)
+
+            # one parallax rule for every method: place the cloud at the look-up-table height
+            hl = lut_apply(lut, x[B13][at(0.0)] / 100)
+            r, c = at(hl)
+            r0, c0 = max(0, r.min() - 32), max(0, c.min() - 32)
+            win = (slice(r0, r.max() + 33), slice(c0, c.max() + 33))
+            s = dict(x=x[(slice(None),) + win], lat=la[win], cz=cz[win])
+            idx = (r - r0, c - c0)
+            bt = s["x"][:, idx[0], idx[1]].astype(np.float32) / 100
+            row = dict(file=os.path.basename(p), time=t, truth=v["h"].astype(np.float32), LUT=lut_apply(lut, bt[B13]),
+                       bt=bt, lat=s["lat"][idx].astype(np.float32), cz=s["cz"][idx].astype(np.float32))
+            for n, nets in ms.items():
+                q, _ = predict(nets, s)
+                row[n] = q[1][idx]
+                if n == "M":
+                    row["M_lo"], row["M_hi"] = q[0][idx], q[2][idx]
+            print("sample", kind, row["file"], flush=True)
+            yield row
 
 
 def design(r, base):
