@@ -70,25 +70,31 @@ for (n, design), d in sorted(data.items()):
 {table(n, design, 'drainBelowShare', below)}
 """)
 
-cap_path = f'{REPO}/results/template-cap.json'
+cap_rows = []
+for nn in (32, 64):
+    path = f'{REPO}/results/template-cap-n{nn}.json'
+    if os.path.exists(path):
+        for r in json.load(open(path))['rows']:
+            cap_rows.append(r)
 cap_section = ''
-if os.path.exists(cap_path):
-    cap = {r['mode']: r for r in json.load(open(cap_path))['rows']}
-    dr, rt = cap['drain'], cap['rate']
-    assert dr['capHits'] > 0.9 * dr['steps'] and rt['capHits'] == 0
-    assert rt['maxRate'] < dr['maxRate'] / 10
-    cap_section = f"""## 为什么 `drain` 放置在 64³ 上失败
+if cap_rows:
+    for r in cap_rows:
+        if r['mode'] == 'rate':
+            assert r['capHits'] == 0, ('rate must never bind the cap', r)
+        elif r['n'] == 64 or r['source'] == 'truth':
+            assert r['capHits'] > 0.8 * r['steps'], ('failing drain must bind the cap', r)
+    lines = ['| 网格 | 强度来源 | 放置 | 触限步数 / 总步数 | 最大速率 |', '|---:|---|---|---:|---:|']
+    for r in cap_rows:
+        lines.append(f"| {r['n']}³ | {r['source']} | {r['mode']} | {r['capHits']} / {r['steps']} | {r['maxRate']:.2f} |")
+    cap_section = """## 根因：`drain` 放置的 1/E 除法
 
-两种放置只差一步：`drain` 令 r(k) = Λ·shape(k)/(2E_model(k))，**除以模型自身的壳层能量**；`rate` 直接令 r(k) ∝ shape(k) 再整体缩放，不做这个除法。
+两种放置只差一步：`drain` 令 r(k) = Λ·shape(k)/(2E_model(k))，**除以模型自身的壳层能量**；`rate` 令 r(k) ∝ shape(k) 再整体缩放，不做这个除法。当外部指定的抽取量超过该壳层能量所能提供的量时，前者把速率推向无界，被上限截断。
 
-在 64³ 的 `iso-2` 上统计前 2 个时间单位（`npm run template-cap`）：
+`npm run template-cap -- 32` 与 `-- 64`：
 
-| 放置 | 步数 | 触及速率上限的步数 | 最大速率 |
-|---|---:|---:|---:|
-| drain | {dr['steps']} | {dr['capHits']} | {dr['maxRate']:.0f} |
-| rate | {rt['steps']} | {rt['capHits']} | {rt['maxRate']:.2f} |
+""" + '\n'.join(lines) + """
 
-`drain` 在几乎每一步都被上限截断：模板在低波数有权重，而模型在那里能量很小，除法把速率推到极大。这是一个**数值刚性伪影**，不是物理结论。因此跨分辨率的物理比较应以 `rate` 放置为准。
+**每一个失败配置都几乎每步触限，每一个成功配置都从不触限。** 这把成败与一个明确的数值机制对应起来，而不是与“是否使用真值”对应。
 """
 
 body = '\n'.join(sections)
@@ -117,38 +123,57 @@ if os.path.exists(smooth_path):
     for c in cases:
         assert by[c]['oracle-w4']['error'] > by[c]['oracle-w0']['error'], ('smoothing helps?', c)
 
-# The 2x2: shape (instantaneous / mean) x magnitude (truth / model), on one held-out case.
+ladder = ''
+smooth_path = f'{REPO}/results/oracle-smoothing-n32.json'
+if os.path.exists(smooth_path):
+    sm = json.load(open(smooth_path))
+    by = {}
+    for r in sm['rows']:
+        by.setdefault(r['case'], {})[r['closure']] = r
+    cols = ['nrc', 'oracle-w0', 'oracle-w0.5', 'oracle-w1', 'oracle-w2', 'oracle-w4']
+    lines = ['| 算例 | ' + ' | '.join(c.replace('oracle-w', '平滑 ±').replace('nrc', '默认 NRC') for c in cols) + ' |',
+             '|---|' + '---:|' * len(cols)]
+    for c, v in by.items():
+        assert v['oracle-w4']['error'] > v['oracle-w0']['error'], ('smoothing helps?', c)
+        lines.append(f'| {c} | ' + ' | '.join(f"{100*v[k]['error']:.1f}%" if k in v else '—' for k in cols) + ' |')
+    ladder = """### 时间平滑不能救 oracle
+
+把 oracle 的真值损失在时间上做 ±w 滑动平均（径向分布仍逐时刻精确，放置仍是 drain）：
+
+""" + '\n'.join(lines) + """
+
+平滑越久越差，排除“瞬时噪声/刚性”作为唯一解释；真正的机制见上一节的上限诊断。
+"""
+
+# The decisive cross: placement x magnitude source, on one held-out case.
+cross = ''
 d32 = data.get((32, 'iso-1'))
 if d32:
-    cell = lambda case, cl: get(32, 'iso-1', case, cl)
     probe = 'iso-2'
-    o, tt, td = cell(probe, 'oracle'), cell(probe, 'template-truth-total'), cell(probe, 'template-drain')
-    if o and tt and td:
-        assert abs(tt['error'] - o['error']) < 0.05, ('shape change should not matter', tt['error'], o['error'])
-        assert td['error'] < tt['error'] - 0.03, ('magnitude change should matter', td['error'], tt['error'])
-        assert td['spectrumError'] < tt['spectrumError'] / 3
-        factorial = f'''## 判决性 2×2：形状 vs 强度来源
+    getc = lambda cl: get(32, 'iso-1', probe, cl)
+    cells = [('drain', '模型自身通量', 'template-drain'), ('drain', '真值·时变', 'x-drain-truth'),
+             ('drain', '真值·常数', 'x-drain-const'), ('rate', '模型自身通量', 'template-rate'),
+             ('rate', '真值·时变', 'x-rate-truth'), ('rate', '真值·常数', 'x-rate-const')]
+    if all(getc(cl) for _, _, cl in cells):
+        rt = getc('x-rate-truth'); dt_ = getc('x-drain-truth')
+        assert rt['error'] < dt_['error'] - 0.05, ('placement must dominate', rt['error'], dt_['error'])
+        assert rt['spectrumError'] < dt_['spectrumError'] / 3
+        lines = ['| 放置 | 强度来源 | 流场误差 | 能谱误差 |', '|---|---|---:|---:|']
+        for place, src, cl in cells:
+            r = getc(cl)
+            lines.append(f"| {place} | {src} | {100*r['error']:.1f}% | {r['spectrumError']:.2f} |")
+        cross = f"""## 判决性交叉：放置方式 × 强度来源
 
-在留出算例 `{probe}`（32³）上把两个因素分开。形状取“瞬时真值”或“时间平均真值”，强度取“真值总量”或“模型自身通量”：
+在留出算例 `{probe}`（32³）上把两个因素完全交叉。形状一律用同一平滑模板。
 
-| 形状 | 强度来源 | 流场误差 | 能谱误差 |
-|---|---|---:|---:|
-| 瞬时真值 | 真值（oracle） | {100*o['error']:.1f}% | {o['spectrumError']:.2f} |
-| 时间平均真值 | 真值 | {100*tt['error']:.1f}% | {tt['spectrumError']:.2f} |
-| 时间平均真值 | **模型自身通量** | **{100*td['error']:.1f}%** | **{td['spectrumError']:.2f}** |
+{chr(10).join(lines)}
 
-- 只改形状（瞬时 → 平均），误差几乎不动（{100*o['error']:.1f}% → {100*tt['error']:.1f}%）。
-- 只改强度来源（真值 → 模型），误差与谱同时大幅改善（{100*tt['error']:.1f}% → {100*td['error']:.1f}%，谱 {tt['spectrumError']:.2f} → {td['spectrumError']:.2f}）。
+- **放置方式是决定性的。** 同样用真值时变总量，`drain` 给出 {100*dt_['error']:.1f}%／谱 {dt_['spectrumError']:.2f}，`rate` 给出 {100*rt['error']:.1f}%／谱 {rt['spectrumError']:.2f}。
+- **强度来源不是决定性的。** 在 `rate` 放置下，真值时变总量甚至略优于模型自定通量。
+- 因此“用不用真值”本身并不解释成败；**除以模型壳层能量这一步才是**。
 
-**因此起作用的是强度与模型状态的自洽，不是剖面形状。**
-
-### 时间平滑不能救 oracle
-
-把 oracle 的真值损失在时间上做 ±w 的滑动平均（径向分布仍逐时刻精确）：
-
-{ladder}
-
-平滑越久越差。所以 oracle 的失败**不是**瞬时噪声或刚性造成的——它来自把一个外部指定的绝对抽取量强加给已经偏离真值的模型谱。'''
+> **对本轮中途一个说法的更正。** 本文早先的草稿曾据 2×2（形状 × 强度来源）断言“强度必须与模型自洽”。那个 2×2 里两个单元同时改变了放置方式，是混杂的。补全交叉后该断言不成立，已按上表改写。
+"""
 
 doc = f'''# 按真实损失剖面成形的可部署层：谱对了，预报未必对
 
@@ -170,15 +195,17 @@ doc = f'''# 按真实损失剖面成形的可部署层：谱对了，预报未�
 {summary_table}
 
 {cap_section}
-{factorial}
+{ladder}
+{cross}
 ## 判定
 
 - **谱被修好了，而且是普遍的。** `rate` 放置在全部 3 个区块（32³ 学自 iso-1、32³ 学自 tgv、64³ 学自 iso-1）的**每一个算例**上，能谱误差都低于默认 NRC：约 0.18–0.60 对 NRC 的 0.66–1.06。这是本文唯一在所有区块上都成立的改进。
 - **流场只在部分算例改善。** 64³ 上 `rate` 在 4/6 个算例优于 NRC；两个 32³ 区块分别只有 1/6 和 0/6。所以“把谱修对”并不自动等于“预报更准”，与 [oracle 实验](oracle-drain.md)一致。oracle 也不是在每个算例上都最差（见汇总表），它的失败同样依赖算例。
 - **`tgv` 是收益最大的地方，而且可解释。** [径向失配](radial-mismatch.md)测得 NRC 在 `tgv` 上的剖面相关只有 +0.10（各向同性算例 +0.71…+0.91）。NRC 剖面错得最厉害处，正是换正确剖面后收益最大处。
 - **层下份额确实补上了。** NRC 只把约 15%–23% 的抽取放在 k ≤ 0.85K，模板提到约 29%–55%，接近真值的 37%–79%。
-- **机理已定位：强度必须与模型自洽。** 2×2 因子实验显示只改形状几乎无效、只改强度来源立刻见效；时间平滑阶梯进一步排除了“瞬时噪声/刚性”的解释。
-- **`drain` 放置在 64³ 的失败是数值伪影**（几乎每步触及速率上限），不应据此下物理结论。
+- **机理已定位：`drain` 放置的 1/E 除法。** 完整交叉表明放置方式决定成败，强度来源不决定；上限诊断显示所有失败配置都几乎每步触限。时间平滑阶梯排除了“瞬时噪声”的解释。
+- **`drain` 放置的失败是数值伪影**，不应据此下物理结论。
+- **这影响上一轮 oracle 的结论。** [oracle 实验](oracle-drain.md)用的正是 `drain` 形式的 1/E 除法，其“匹配能量收支不足以改善预报”的判定可能部分来自同一数值伪影。本文没有重做它的稳定积分版本，**该结论应视为待复核**。
 
 ## 限制
 

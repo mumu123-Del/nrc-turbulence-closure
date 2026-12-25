@@ -99,9 +99,15 @@ for (const id of Object.keys(CASES)) {
     ['template-drain', () => new ProfileTemplate3(modes, template.shape, 'drain')],
     ['template-rate', () => new ProfileTemplate3(modes, template.shape, 'rate')],
     ['oracle', () => new OracleDrain3(modes, times, loss)],
-    // Mean shape but truth-imposed total: the missing cell of the 2x2.
-    ['template-truth-total', () => new ProfileTemplate3(modes, template.shape, 'drain', 0.65, 4, 200,
-      { times, values: loss.map((row) => row.reduce((a, b) => a + Math.max(0, b), 0)) })],
+    // Full cross: placement (drain / rate) x magnitude source (model / truth-varying / truth-constant).
+    ...(['drain', 'rate'] as const).flatMap((place) => {
+      const totals = loss.map((row) => row.reduce((x, y) => x + Math.max(0, y), 0));
+      const mean = totals.reduce((x, y) => x + y, 0) / totals.length;
+      return [
+        [`x-${place}-truth`, () => new ProfileTemplate3(modes, template.shape, place, 0.65, 4, 200, { times, values: totals })],
+        [`x-${place}-const`, () => new ProfileTemplate3(modes, template.shape, place, 0.65, 4, 200, { times, values: totals.map(() => mean) })],
+      ] as [string, () => Closure3 | null][];
+    }),
   ];
   for (const [label, make] of variants) {
     const row = { ...run(id, label, make), heldOut: held, design };

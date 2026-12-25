@@ -1,0 +1,45 @@
+{
+ "case": "template-cap",
+ "rows": [
+  {
+   "case": "iso-2",
+   "n": 64,
+   "K": 21,
+   "mode": "drain",
+   "source": "model",
+   "steps": 53,
+   "capHits": 52,
+   "maxRate": 200
+  },
+  {
+   "case": "iso-2",
+   "n": 64,
+   "K": 21,
+   "mode": "rate",
+   "source": "model",
+   "steps": 53,
+   "capHits": 0,
+   "maxRate": 3.0572404840736733
+  },
+  {
+   "case": "iso-2",
+   "n": 64,
+   "K": 21,
+   "mode": "drain",
+   "source": "truth",
+   "steps": 53,
+   "capHits": 52,
+   "maxRate": 200
+  },
+  {
+   "case": "iso-2",
+   "n": 64,
+   "K": 21,
+   "mode": "rate",
+   "source": "truth",
+   "steps": 53,
+   "capHits": 0,
+   "maxRate": 49.930172120663116
+  }
+ ]
+}
