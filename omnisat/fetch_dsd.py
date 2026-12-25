@@ -19,7 +19,7 @@ from fetch_sat import P, crop, geo, get
 SITES = {"bby": (38.3191, -123.0728), "str": (38.5154, -122.8022), "mdt": (38.7456, -122.7112),
          "lgs": (37.2616, -122.1329), "tci": (38.10, -121.65)}
 MONTHS = {"train": [(2024, m) for m in (1, 2, 3, 11, 12)], "test": [(2025, m) for m in (1, 2, 3)]}
-N_HOURS = {"train": 360, "test": 240}
+N_HOURS = {"train": 240, "test": 160}
 D = np.array([.062, .187, .312, .437, .562, .687, .812, .937, 1.062, 1.187, 1.375, 1.625, 1.875, 2.125, 2.375, 2.75,
               3.25, 3.75, 4.25, 4.75, 5.5, 6.5, 7.5, 8.5, 9.5, 11, 13, 15, 17, 19, 21.5, 24.5])
 DD = np.array([.125] * 10 + [.25] * 5 + [.5] * 5 + [1.] * 5 + [2.] * 5 + [3.] * 2)
@@ -106,7 +106,7 @@ def main():
                 print("FAILED", t, repr(e)[:100], flush=True)
                 return np.full((len(SITES), 16, P, P), np.nan, np.float32)
 
-        with ThreadPoolExecutor(2) as ex:
+        with ThreadPoolExecutor(5) as ex:
             xs = []
             for i, a in enumerate(ex.map(safe, sel)):
                 xs.append(a.astype(np.float16))
