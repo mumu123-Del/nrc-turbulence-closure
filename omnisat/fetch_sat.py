@@ -125,6 +125,8 @@ def one(job):
 def main(region):
     os.makedirs(f"{DATA}/sat", exist_ok=True)
     jobs = [(region, t - dt.timedelta(hours=h)) for k in ("test", "train", "val") for t in inits(k) for h in (0, 1)]
+    # golden-ratio order: an interrupted run leaves gaps spread evenly over splits and dates
+    jobs = [j for _, _, j in sorted((i // 2 * 0.6180339887 % 1, i, j) for i, j in enumerate(jobs))]
     t0 = time.time()
     with ThreadPoolExecutor(3) as ex:
         for i, _ in enumerate(ex.map(one, jobs)):
