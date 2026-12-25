@@ -366,6 +366,11 @@ def dsd_pretrain(net, seed):
     print("dsd pretrain", seed, "n", len(z), "loss", round(loss.item(), 3), flush=True)
 
 
+def make_net_from(G, Md, ix):
+    b = batch(G, Md, ix[:4], np.ones(4))
+    return Net(b["q"].shape[1], b["tok"].shape[2], b["static"].shape[1]).eval()
+
+
 def table(G, Md, ix, flag):
     i, s, l = ix[:, 0], ix[:, 1], ix[:, 2]
     f = flag.astype(np.float32)[:, None]
@@ -434,6 +439,18 @@ def linear_dense(G, ix_tr, ix, known):
             shift = shift + bias[ix[b, 1]]
         out[b] += shift[:, None].astype(np.float32)
     return out
+
+
+GKEYS, MKEYS = ("x", "own", "inno", "oi", "oivar", "tok", "wn", "y"), ("mot", "adv", "c3d", "aero", "sat")
+
+
+def save_bundle(D, G, Md):
+    """Everything needed to re-run inference on the test period (evaluation stations only)."""
+    t = D.split == "test"
+    out = {k: getattr(G, k)[t][:, :G.S0] for k in GKEYS}
+    out.update({"m_" + k: getattr(Md, k)[t] for k in MKEYS})
+    np.savez_compressed(f"{HERE}/results/omni3_test_inputs.npz", static=Md.static, dk=G.dk[:G.S0],
+                        unseen=G.unseen[:G.S0], init=D.init[t], **out)
 
 
 def main():
@@ -549,6 +566,7 @@ def main():
             print(t, g, o["n"], {k: round(v["crps"], 3) for k, v in o.items() if k not in ("n", "diff_ci")}, flush=True)
         print(t, "diffs", {k: [round(x, 3) for x in v] for k, v in out["all"]["diff_ci"].items()})
     np.savez_compressed(f"{HERE}/results/omni3_predictions.npz", **dump)
+    save_bundle(D, G, Md)
     json.dump(res, open(f"{HERE}/results/results3.json", "w"), indent=1)
 
 
