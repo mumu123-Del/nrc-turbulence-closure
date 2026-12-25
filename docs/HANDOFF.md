@@ -32,6 +32,12 @@ cd nrc-turbulence-closure && npm ci && npm test
 
 **三旋钮扫描（本轮完成）**：`docs/layer-scan.md`、`src/lib/turbulence/layer2.ts`、`scripts/layer-scan.ts`、`scripts/doc-layer-scan.py`，数据 `results/layer-scan-n32.json` 与 `results/layer-scan-heldout/`。两条结论：(1) 在钉住低模态能量的强迫下，总耗散由输入决定，闭合参数只改变耗散位置（耗散变化 35%，堆积变化 105 倍）；(2) 用"低堆积+保可分辨能量+宽平台"筛出的层在 12 个独立地形检验上全部更差，**该筛选标准不可迁移**。下一步若继续，应同时匹配阻尼的径向分布**和**总量（见 `docs/radial-mismatch.md`），并直接以预报误差为目标，而不是用统计态代理指标。
 
+**本轮新增（剖面模板 + 判决性 2×2，已完成）**：`docs/profile-template.md`、`src/lib/turbulence/template.ts`、`scripts/template-test.ts`、`scripts/oracle-smoothing.ts`、`scripts/doc-template.py`，数据 `results/template-test-n*.json`、`results/oracle-smoothing-n32.json`。
+
+结论（回答了"按真实损失剖面成形的新层"这一遗留项）：**形状不是关键，强度的自洽性才是。** 在留出算例 iso-2（32³）上，形状从瞬时真值改为时间平均真值、强度仍取真值时，误差 43.8% → 44.0%（几乎不动）；强度改为模型自身通量后，误差 44.0% → 37.0%、能谱误差 2.40 → 0.27。时间平滑 oracle（±0.5…±4）单调更差，排除了"瞬时噪声/刚性"这一解释。模板闭合把能谱误差在所有算例上压到 NRC 的 1/3 左右，但流场误差只在 `tgv`（NRC 剖面相关最低者）明显改善。
+
+**仍未做**：预报误差主要由相位/结构决定，而本文所有闭合都只动能量抽取。下一步应转向能影响相位的机制（例如随机反向散射的相位注入、或 EDQNM 的相位信息），而不是继续调节能量收支。
+
 **下一步建议（本轮新增）**
 
 - `docs/layer-shape.md`（已回答）：p 是唯一实际旋钮，ln(1/R) 不影响可分辨谱。开放问题：p = 4 的 "干净 −5/3" 有多少来自对可分辨尺度的额外阻尼？可用固定总抽取量（而非固定光学厚度或固定峰值率）的归一化来回答。实现时注意：不能用初始场上的总抽取量做归一化（初始场在层作用处能量为零），要用层实际作用的波段上的量。

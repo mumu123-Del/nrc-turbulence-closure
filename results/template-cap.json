@@ -1,0 +1,23 @@
+{
+ "case": "template-cap",
+ "rows": [
+  {
+   "case": "iso-2",
+   "n": 64,
+   "K": 21,
+   "mode": "drain",
+   "steps": 53,
+   "capHits": 52,
+   "maxRate": 200
+  },
+  {
+   "case": "iso-2",
+   "n": 64,
+   "K": 21,
+   "mode": "rate",
+   "steps": 53,
+   "capHits": 0,
+   "maxRate": 3.0572404840736733
+  }
+ ]
+}

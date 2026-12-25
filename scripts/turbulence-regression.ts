@@ -7,6 +7,7 @@ import { DualBalanceClosure, JansenHeldClosure, NRC_DESIGN, NonReflectingClosure
 import { compare, horizon } from '../src/lib/turbulence/experiments';
 import { VorticitySolver, forcingField, randomVorticity, seededRandom, type FlowConfig } from '../src/lib/turbulence/solver';
 import { CascadeClosure3, Solver3 } from '../src/lib/turbulence/solver3';
+import { ProfileTemplate3, meanLossShape } from '../src/lib/turbulence/template';
 import { OracleDrain3 } from '../src/lib/turbulence/oracle';
 import { modes3, prefix3 } from '../src/lib/turbulence/spectral3';
 import { SpectralGrid, exchange, invariants, modeTable, prefixCount } from '../src/lib/turbulence/spectral';
@@ -590,6 +591,49 @@ assert.equal(horizon([1, 0.95, 0.93], 0.5, 0.9), 1);
   for (let k = 1; k <= K; k++) {
     assert.ok(Math.abs(got[k] - target[k]) < 1e-12, `oracle shell ${k}: ${got[k]} vs ${target[k]}`);
   }
+}
+
+{
+  // The profile template: normalisation, and both placements delivering the same total drain.
+  const K = 10;
+  const modes = modes3(K);
+  const rows = [0.5, 1.5].map((time) => ({
+    time,
+    cuts: [{ K, loss: Array.from({ length: K + 1 }, (_, k) => (k === 0 ? 0 : k <= 6 ? 1 : -2)) }],
+  }));
+  const { shape, count } = meanLossShape(rows, K);
+  assert.equal(count, 2);
+  // Negative (backscatter) shells are clamped, and the rest sum to one.
+  assert.ok(shape.slice(7).every((v) => v === 0));
+  assert.ok(Math.abs(shape.reduce((a, b) => a + b, 0) - 1) < 1e-12);
+
+  const totals: number[] = [];
+  for (const mode of ['drain', 'rate'] as const) {
+    const closure = new ProfileTemplate3(modes, shape, mode);
+    const solver = new Solver3({ n: 32, K, flow: { viscosity: 0.004 }, closure });
+    const random = seededRandom(11);
+    for (let m = 1; m < modes.count; m++) {
+      for (const u of solver.state) {
+        u[2 * m] = random() - 0.5;
+        u[2 * m + 1] = random() - 0.5;
+      }
+    }
+    solver.project(solver.state);
+    solver.measure();
+    closure.prepare(solver, 0.01);
+    const rate = closure.damping();
+    let drain = 0;
+    for (let m = 1; m < modes.count; m++) {
+      let energy = 0;
+      for (const u of solver.state) energy += u[2 * m] ** 2 + u[2 * m + 1] ** 2;
+      drain += 2 * rate[m] * energy;
+      assert.ok(rate[m] >= 0, 'the template is a pure drain');
+    }
+    // Both placements are rescaled to the model's own flux, so the totals agree.
+    totals.push(drain);
+    assert.ok(Math.abs(drain - closure.target) < 1e-9 * Math.max(1, drain), `${mode} total ${drain} vs ${closure.target}`);
+  }
+  assert.ok(Math.abs(totals[0] - totals[1]) < 1e-9 * Math.max(1, totals[0]));
 }
 
 console.log('turbulence regression passed');

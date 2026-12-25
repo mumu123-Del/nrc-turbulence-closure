@@ -1,0 +1,151 @@
+{
+ "case": "oracle-smoothing",
+ "n": 32,
+ "K": 10,
+ "rows": [
+  {
+   "case": "tgv",
+   "n": 32,
+   "K": 10,
+   "closure": "nrc",
+   "error": 0.2671961942624559,
+   "spectrumError": 1.0615581613293108
+  },
+  {
+   "case": "tgv",
+   "n": 32,
+   "K": 10,
+   "closure": "oracle-w0",
+   "error": 0.4961480573625447,
+   "spectrumError": 3.8495330523955604
+  },
+  {
+   "case": "tgv",
+   "n": 32,
+   "K": 10,
+   "closure": "oracle-w0.5",
+   "error": 0.4913246753752982,
+   "spectrumError": 3.847317598709348
+  },
+  {
+   "case": "tgv",
+   "n": 32,
+   "K": 10,
+   "closure": "oracle-w1",
+   "error": 0.4877267260476313,
+   "spectrumError": 5.144301645708725
+  },
+  {
+   "case": "tgv",
+   "n": 32,
+   "K": 10,
+   "closure": "oracle-w2",
+   "error": 0.5676999515172245,
+   "spectrumError": 6.014009031128462
+  },
+  {
+   "case": "tgv",
+   "n": 32,
+   "K": 10,
+   "closure": "oracle-w4",
+   "error": 0.7417190214436781,
+   "spectrumError": 9.545101108847394
+  },
+  {
+   "case": "iso-2",
+   "n": 32,
+   "K": 10,
+   "closure": "nrc",
+   "error": 0.36912389718175664,
+   "spectrumError": 0.9005054531220076
+  },
+  {
+   "case": "iso-2",
+   "n": 32,
+   "K": 10,
+   "closure": "oracle-w0",
+   "error": 0.43755220734235717,
+   "spectrumError": 2.40251749895225
+  },
+  {
+   "case": "iso-2",
+   "n": 32,
+   "K": 10,
+   "closure": "oracle-w0.5",
+   "error": 0.6739626857995945,
+   "spectrumError": 3.412780660190246
+  },
+  {
+   "case": "iso-2",
+   "n": 32,
+   "K": 10,
+   "closure": "oracle-w1",
+   "error": 0.6710223584713628,
+   "spectrumError": 3.3967276694221162
+  },
+  {
+   "case": "iso-2",
+   "n": 32,
+   "K": 10,
+   "closure": "oracle-w2",
+   "error": 0.8593495988871743,
+   "spectrumError": 4.225142392472199
+  },
+  {
+   "case": "iso-2",
+   "n": 32,
+   "K": 10,
+   "closure": "oracle-w4",
+   "error": 0.8630829728782462,
+   "spectrumError": 4.216993627352218
+  },
+  {
+   "case": "thin-4",
+   "n": 32,
+   "K": 10,
+   "closure": "nrc",
+   "error": 0.46848686715734034,
+   "spectrumError": 0.9276447573357754
+  },
+  {
+   "case": "thin-4",
+   "n": 32,
+   "K": 10,
+   "closure": "oracle-w0",
+   "error": 0.7624589261269988,
+   "spectrumError": 3.3785025471458106
+  },
+  {
+   "case": "thin-4",
+   "n": 32,
+   "K": 10,
+   "closure": "oracle-w0.5",
+   "error": 0.76904535642233,
+   "spectrumError": 3.370888513240814
+  },
+  {
+   "case": "thin-4",
+   "n": 32,
+   "K": 10,
+   "closure": "oracle-w1",
+   "error": 0.7582940965569261,
+   "spectrumError": 3.3771884834552184
+  },
+  {
+   "case": "thin-4",
+   "n": 32,
+   "K": 10,
+   "closure": "oracle-w2",
+   "error": 0.9262211992125757,
+   "spectrumError": 4.237494614255319
+  },
+  {
+   "case": "thin-4",
+   "n": 32,
+   "K": 10,
+   "closure": "oracle-w4",
+   "error": 0.9249220566753463,
+   "spectrumError": 4.239391891009511
+  }
+ ]
+}
