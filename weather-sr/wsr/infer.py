@@ -90,7 +90,8 @@ def plot(path, coarse, members, truth, lat, lon):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    ext = [lon[0], lon[0] + 0.25 * (len(lon) - 1), lat[0], lat[-1]]
+    west = lon[0] - 360 if lon[0] > 180 else lon[0]
+    ext = [west, west + 0.25 * (len(lon) - 1), lat[0], lat[-1]]
     rows = [(0, "2 m temperature (K)", "RdYlBu_r"), (1, "10 m u wind (m/s)", "PuOr_r")]
     fig, axes = plt.subplots(len(rows), 4, figsize=(18, 6.4), constrained_layout=True)
     for r, (v, label, cmap) in enumerate(rows):

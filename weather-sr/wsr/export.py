@@ -28,7 +28,8 @@ def main():
     torch.manual_seed(7)
     os.makedirs(f"{a.app}/public/cases", exist_ok=True)
     os.makedirs(f"{a.app}/src/data", exist_ok=True)
-    shutil.copy(f"{a.results}/metrics.json", f"{a.app}/src/data/metrics.json")
+    for f in ["metrics.json", "dressing.json"]:
+        shutil.copy(f"{a.results}/{f}", f"{a.app}/src/data/{f}")
     model, st = load_model(f"{a.runs}/ensemble_transfer/model.pt")
     meta = {"height": 192, "width": 288, "variables": VARS, "panels": PANELS, "cases": {}}
     for name in ["eastasia", "europe", "namerica"]:

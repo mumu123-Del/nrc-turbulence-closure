@@ -1,6 +1,7 @@
 import FieldViewer from "@/components/FieldViewer";
 import ScoreBoard from "@/components/ScoreBoard";
 import { METHODS, REGIONS, VARIABLES } from "@/components/labels";
+import dressing from "@/data/dressing.json";
 import metrics from "@/data/metrics.json";
 import { getScores } from "@/lib/results";
 
@@ -20,6 +21,9 @@ const COMPARISONS: [string, string][] = [
 export default async function HomePage() {
   const scores = await getScores();
   const significance = metrics.significance as Record<string, Record<string, Interval>>;
+
+  const baseline = dressing as Record<string, Record<string, { ensemble: string; gaussian_crps: number[] }>>;
+  const regions = metrics.regions as Record<string, Record<string, { crps: number[] }>>;
 
   return (
     <main className="mx-auto max-w-5xl space-y-8 px-5 py-10">
@@ -83,8 +87,53 @@ export default async function HomePage() {
       </section>
 
       <section className="card">
+        <h2 className="section-title">集合是否胜过简单的误差估计？</h2>
+        <p className="mb-4 text-sm text-slate-400">
+          对照基线是“单值网络 + 高斯误差”，标准差用 2019 验证年估计（东亚逐格点，新区域全局一个值）。数值为 CRPS 集合相对基线的变化，负数表示集合更好。
+          在训练区域内优势很小；新区域优势较大，部分原因是那里的基线只能用全局标准差。
+        </p>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] text-sm tabular-nums">
+            <thead className="text-left text-slate-500">
+              <tr>
+                <th className="py-1 font-medium">区域与模型</th>
+                {Object.values(VARIABLES).map((v) => (
+                  <th key={v.label} className="px-2 font-medium">{v.label}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {Object.entries(baseline).flatMap(([region, models]) =>
+                Object.entries(models).map(([det, b]) => (
+                  <tr key={region + det} className="border-t border-slate-800">
+                    <td className="py-1.5 pr-2 text-slate-300">{REGIONS[region]} · {METHODS[b.ensemble]}</td>
+                    {b.gaussian_crps.map((g, i) => {
+                      const change = 100 * (regions[region][b.ensemble].crps[i] / g - 1);
+                      return (
+                        <td key={i} className={`px-2 ${change < 0 ? "text-emerald-300" : "text-rose-300"}`}>{change.toFixed(1)}%</td>
+                      );
+                    })}
+                  </tr>
+                )),
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="card">
         <h2 className="section-title">超分辨率样例</h2>
         <FieldViewer />
+      </section>
+
+      <section className="card">
+        <h2 className="section-title">局限</h2>
+        <ul className="list-disc space-y-1 pl-5 text-sm text-slate-400">
+          <li>输入是真值平均出的粗场；接到真实预报模式输出上的效果没有测过。</li>
+          <li>集合均值的 RMSE 比同结构的单值网络高约 0–5%；单值网络在求均值误差上仍更好。</li>
+          <li>逐块守恒约束使集合离散度带有 1.5° 间隔的网格纹。</li>
+          <li>网络约 30 万参数，每个变体一个随机种子，4 个变量，没有降水。</li>
+        </ul>
       </section>
 
       <footer className="pb-6 text-xs text-slate-500">
