@@ -24,6 +24,7 @@
     "osb": "node --import tsx scripts/basis-solver.ts",
     "invariants": "node --import tsx scripts/invariants.ts",
     "layer": "node --import tsx scripts/absorbing-layer.ts",
+    "return-energy": "node --import tsx scripts/return-energy.ts",
     "flux-budget": "node --import tsx scripts/flux-budget.ts",
     "forced-3d": "node --import tsx scripts/forced-3d.ts",
     "spectral-bias": "node --import tsx scripts/spectral-bias.ts",

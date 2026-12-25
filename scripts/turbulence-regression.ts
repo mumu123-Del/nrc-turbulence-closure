@@ -5,6 +5,8 @@ import { KAPPA, localSpeed } from '../src/lib/turbulence/speedlaw';
 import { DualBalanceClosure, JansenHeldClosure, NRC_DESIGN, NonReflectingClosure } from '../src/lib/turbulence/closures';
 import { compare, horizon } from '../src/lib/turbulence/experiments';
 import { VorticitySolver, forcingField, randomVorticity, seededRandom, type FlowConfig } from '../src/lib/turbulence/solver';
+import { CascadeClosure3, Solver3 } from '../src/lib/turbulence/solver3';
+import { modes3, prefix3 } from '../src/lib/turbulence/spectral3';
 import { SpectralGrid, exchange, invariants, modeTable, prefixCount } from '../src/lib/turbulence/spectral';
 import { Solver3D, gridCoordinate, gridIndex, taylorGreen2D } from '../src/lib/threed/solver';
 import { invariantSpace } from '../src/lib/turbulence/invariants';
@@ -473,6 +475,62 @@ assert.equal(horizon([1, 0.95, 0.93], 0.5, 0.9), 1);
   assert.ok(Math.abs(Math.exp((-2 * (linearRule(order) / (2 * order))) / s0) - R) < 1e-12);
   assert.ok(Math.abs((1 - (2 * (selfConsistentRule(order) / (2 * order))) / (3 * s0)) ** 3 - R) < 1e-12);
   assert.ok(selfConsistentRule(order) / linearRule(order) < 0.56);
+}
+
+{
+  // The energy-return option of both cascade closures: the closure part alone changes the resolved
+  // energy by nothing when it is on (to round-off) and only removes it when it is off; neither
+  // variant ever produces enstrophy.
+  const flow: FlowConfig = { viscosity: 0, drag: 0, beta: 0, forcing: null };
+  for (const returnEnergy of [true, false]) {
+    const closure = new NonReflectingClosure(31, { returnEnergy });
+    const solver = new VorticitySolver({ flow, K: 31, n: 64, closure });
+    solver.setState(randomVorticity(11, 31, 5, 0.5));
+    solver.advance(2);
+    // The rate has to be taken at the state it is evaluated on.
+    const jac = new Float64Array(solver.state.length);
+    solver.jacobian(solver.state, jac, false);
+    closure.prepare(solver.state, jac, 0.01);
+    const rate = closure.damping();
+    let energy = 0;
+    let enstrophy = 0;
+    let scale = 0;
+    for (let m = 0; m < solver.table.count; m++) {
+      const z = solver.state[2 * m] ** 2 + solver.state[2 * m + 1] ** 2;
+      energy += (rate[m] * z) / solver.table.k2[m];
+      enstrophy += rate[m] * z;
+      scale += (Math.abs(rate[m]) * z) / solver.table.k2[m];
+    }
+    if (returnEnergy) assert.ok(Math.abs(energy) < 1e-10 * scale, `2-D energy residual ${energy / scale}`);
+    else assert.ok(energy > 0.05 * scale, `2-D without return should drain energy, got ${energy / scale}`);
+    assert.ok(enstrophy > 0, '2-D closure must never produce enstrophy');
+  }
+  for (const returnEnergy of [false, true]) {
+    const closure = new CascadeClosure3(modes3(10), { returnEnergy });
+    const solver3 = new Solver3({ n: 32, K: 10, flow: { viscosity: 0 }, closure });
+    const random = seededRandom(5);
+    for (let m = 1; m < prefix3(solver3.modes, 8); m++) {
+      for (const u of solver3.state) {
+        u[2 * m] = random() - 0.5;
+        u[2 * m + 1] = random() - 0.5;
+      }
+    }
+    solver3.project(solver3.state);
+    solver3.advance(1, 2, 0.05);
+    solver3.measure();
+    closure.prepare(solver3, 0.01);
+    const rate = closure.damping();
+    let weighted = 0;
+    let scale = 0;
+    for (let m = 0; m < solver3.count; m++) {
+      let p = 0;
+      for (let c = 0; c < 3; c++) p += solver3.state[c][2 * m] ** 2 + solver3.state[c][2 * m + 1] ** 2;
+      weighted += p * rate[m];
+      scale += p * Math.abs(rate[m]);
+    }
+    if (returnEnergy) assert.ok(Math.abs(weighted) < 1e-10 * scale, `3-D energy residual ${weighted / scale}`);
+    else assert.ok(weighted > 0.05 * scale, `3-D without return should drain energy, got ${weighted / scale}`);
+  }
 }
 
 console.log('turbulence regression passed');
