@@ -122,11 +122,14 @@ def one(job):
         print("FAILED", region, t, repr(e)[:150], flush=True)
 
 
-def main(region):
+def main(region, shard=0, nshard=1, threads=3):
     os.makedirs(f"{DATA}/sat", exist_ok=True)
-    jobs = [(region, t - dt.timedelta(hours=h)) for k in ("test", "train", "val") for t in inits(k) for h in (0, 1)]
+    # same evenly-spread (bit-reversed) order as fetch_wn3.py, so a truncated download stays balanced
+    vdc = lambda i: int(f"{i:016b}"[::-1], 2)
+    keyed = [(vdc(i), r, t) for r, k in enumerate(("test", "train", "val")) for i, t in enumerate(inits(k))]
+    jobs = [(region, t - dt.timedelta(hours=h)) for _, _, t in sorted(keyed)[shard::nshard] for h in (0, 1)]
     t0 = time.time()
-    with ThreadPoolExecutor(3) as ex:
+    with ThreadPoolExecutor(threads) as ex:
         for i, _ in enumerate(ex.map(one, jobs)):
             if i % 10 == 0:
                 print(region, i, len(jobs), f"{time.time() - t0:.0f}s", flush=True)
@@ -134,4 +137,4 @@ def main(region):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], *map(int, sys.argv[2:]))

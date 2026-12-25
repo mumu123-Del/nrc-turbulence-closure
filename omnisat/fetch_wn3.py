@@ -33,14 +33,13 @@ def main():
     stat = {n: i for i, n in enumerate(STATS)}
     os.makedirs(f"{DATA}/wn3", exist_ok=True)
     # interleave the splits so that an interrupted run still covers all of them
-    order = []
-    lists = {k: [(k, t) for t in inits(k)] for k in ("test", "train", "val")}
-    n = max(len(v) for v in lists.values())
-    for i in range(n):
-        for k in ("test", "train", "val"):
-            v = lists[k]
-            if i * len(v) // n != (i - 1) * len(v) // n or i == 0:
-                order.append(v[i * len(v) // n])
+    # bit-reversed (van der Corput) order inside every split: any prefix of the download is spread evenly over the
+    # whole period, so stopping early cannot bias the sample towards the start of a split
+    def vdc(i):
+        return int(f"{i:016b}"[::-1], 2)
+    lists = {k: inits(k) for k in ("test", "train", "val")}
+    keyed = [(vdc(i), r, k, t) for r, k in enumerate(lists) for i, t in enumerate(lists[k])]
+    order = [(k, t) for _, _, k, t in sorted(keyed)]
     print("inits", len(order), flush=True)
 
     def read(g, tab, ix, var, t, s, lead):
