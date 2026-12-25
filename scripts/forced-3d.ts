@@ -15,10 +15,13 @@ import { CascadeClosure3, Solver3, moments3 } from '../src/lib/turbulence/solver
 import { modes3, prefix3 } from '../src/lib/turbulence/spectral3';
 
 const [nArg, nuArg, untilArg, out, from = '-', afterArg = '0', model = 'dns'] = process.argv.slice(2);
-if (!out) throw new Error('usage: forced-3d.ts <n> <viscosity> <until> <out> [from] [average-after]');
+if (!out) throw new Error('usage: forced-3d.ts <n> <viscosity> <until> <out> [from] [average-after] [les:<p>[:<ln(1/R)>]]');
 const [n, viscosity, until, after] = [Number(nArg), Number(nuArg), Number(untilArg), Number(afterArg)];
 const K = Math.floor(n / 3);
-const solver = new Solver3({ n, K, flow: { viscosity }, closure: model.startsWith('les') ? new CascadeClosure3(modes3(K), model.includes(':') ? { order: Number(model.split(':')[1]) } : {}) : null });
+const closure = model.startsWith('les')
+  ? new CascadeClosure3(modes3(K), model.includes(':') ? { order: Number(model.split(':')[1]) } : {})
+  : null;
+const solver = new Solver3({ n, K, flow: { viscosity }, closure });
 const { modes } = solver;
 const low = prefix3(modes, 2.5);
 const shells = K + 1;
