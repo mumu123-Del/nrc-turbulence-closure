@@ -20,6 +20,8 @@ cd nrc-turbulence-closure && npm ci && npm test
 
 待办，按价值：(1) 用区间算术或第二套实现复核 A ≥ 8（Python/Rust/MPFR 均可，不要照抄 certify.cpp）；(2) 舍入界改用实测 max|U| 与 ℓ² 范数，让 N = 31 可用，再试 A = 15+；(3) 加权范数降低 Λ；(4) 请懂 PDE 的人审证明；做完整文献检索（至少 arXiv:1402.0487、arXiv:2609.16157）再谈任何“超过已有阈值”。
 
+独立 JS 复核器试过 A = 8（N = 9，h = 0.004），25 分钟内未跑完，**未定**；需要编译语言重写才现实。展示页源码快照在 `research/webapp-snapshot.tar.gz`（需要 PostgreSQL + Drizzle，与本仓库应用分开）。
+
 坑：`pkill -f` 会匹配到自己的 shell；舍入界是先验分析而非区间算术，文档里不要写成“严格区间验证”。
 
 ## 当前状态（截至本文提交时）
