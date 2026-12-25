@@ -9,6 +9,7 @@
 // the run also reports how much of the true drain is *representable* on the coarse grid at all.
 //
 // Usage: node --import tsx scripts/oracle-exact.ts [n] [case…]
+//        node --import tsx scripts/oracle-exact.ts verify   # accounting of the exact drain
 import { readFileSync, writeFileSync } from 'node:fs';
 import { closure3 } from '../src/lib/turbulence/closures3';
 import { Solver3, moments3, spectrum3, type Closure3, type Vec3 } from '../src/lib/turbulence/solver3';
@@ -24,9 +25,11 @@ const CASES: Record<string, { viscosity: number; span: number; score: number }> 
   'thin-4': { viscosity: 0.002, span: 5, score: 2 },
   'thin-5': { viscosity: 0.002, span: 5, score: 2 },
 };
-const n = Number(process.argv[2] ?? 32);
+// `verify` reuses the module-level mode table, so it must fix n rather than parse it.
+const verifyOnly = process.argv[2] === 'verify';
+const n = verifyOnly ? 16 : Number(process.argv[2] ?? 32);
 const wanted = process.argv.slice(3);
-const ids = wanted.length ? wanted : ['iso-1', 'iso-2', 'iso-3', 'thin-4', 'tgv'];
+const ids = verifyOnly ? [] : wanted.length ? wanted : ['iso-1', 'iso-2', 'iso-3', 'thin-4', 'tgv'];
 const K = Math.floor(n / 3);
 const modes = modes3(K);
 const width = 2 * prefix3(modes3(STORED), STORED);
@@ -124,6 +127,60 @@ function run(id: string, label: string, closure: Closure3 | null, oracle: boolea
   }
   if (!outcome) throw new Error(`${id}/${label} never reached t=${score} (finite=${solver.isFinite()})`);
   return outcome;
+}
+
+/** Checks the accounting of `drainExactly`: what it claims to remove is what it removes. */
+function verify() {
+  const solver = new Solver3({ n: 16, K: 5, flow: { viscosity: 0.004 } });
+  const u = solver.physicalVelocity();
+  const dx = (2 * Math.PI) / 16;
+  for (let ix = 0; ix < 16; ix++) for (let iy = 0; iy < 16; iy++) for (let iz = 0; iz < 16; iz++) {
+    const j = (ix * 16 + iy) * 16 + iz;
+    u[0][j] = Math.sin(2 * ix * dx) * Math.cos(iy * dx) + 0.3 * Math.sin(3 * iz * dx);
+    u[1][j] = -Math.cos(2 * ix * dx) * Math.sin(iy * dx);
+    u[2][j] = 0.2 * Math.sin(ix * dx) * Math.cos(3 * iy * dx);
+  }
+  solver.loadPhysical(u);
+  const shellEnergy = () => Array.from({ length: K + 1 }, (_, k) =>
+    (k > 0 ? moments3(solver.state, modes, ends[k], ends[k - 1]).energy : 0));
+  const before = moments3(solver.state, modes).energy;
+  const energies = shellEnergy();
+  if (!(before > 0)) throw new Error('test field has no energy');
+  // Ask for 1 % of what each shell holds: fully representable, so the removal must be exact.
+  const small = energies.map((e) => 0.01 * e);
+  const first = drainExactly(solver, small);
+  const after = moments3(solver.state, modes).energy;
+  const expected = small.reduce((a, b) => a + b, 0);
+  if (Math.abs(before - after - expected) > 1e-12 * before) {
+    throw new Error(`exact drain removed ${before - after}, asked for ${expected}`);
+  }
+  if (first.emptied > 0 || first.applied !== first.requested) throw new Error('representable drain should be fully applied');
+  // Every shell must now hold 99 % of what it held.
+  shellEnergy().forEach((e, k) => {
+    if (k > 0 && Math.abs(e - 0.99 * energies[k]) > 1e-12 * energies[k]) throw new Error(`shell ${k} mis-scaled`);
+  });
+  // Ask for ten times what the fullest shell holds: it must be emptied and the shortfall recorded.
+  const current = shellEnergy();
+  const fullest = current.indexOf(Math.max(...current.slice(1)));
+  if (!(current[fullest] > 0)) throw new Error('test field has no shell energy');
+  const big = current.map((e, k) => (k === fullest ? 10 * e : 0));
+  const held = current[fullest];
+  const second = drainExactly(solver, big);
+  const after2 = moments3(solver.state, modes, ends[fullest], ends[fullest - 1]).energy;
+  if (after2 > 1e-14 * held) throw new Error(`shell ${fullest} not emptied: ${after2}`);
+  if (second.emptied !== 1) throw new Error(`emptied ${second.emptied}`);
+  if (Math.abs(second.applied - held) > 1e-12 * held) throw new Error('applied is not the shell energy');
+  if (Math.abs(second.applied / second.requested - 0.1) > 1e-9) throw new Error('shortfall misreported');
+  // A zero request changes nothing.
+  const energy = moments3(solver.state, modes).energy;
+  drainExactly(solver, new Array(K + 1).fill(0));
+  if (moments3(solver.state, modes).energy !== energy) throw new Error('zero drain changed the state');
+  process.stderr.write('oracle-exact verification passed\n');
+}
+
+if (process.argv[2] === 'verify') {
+  verify();
+  process.exit(0);
 }
 
 const results: object[] = [];

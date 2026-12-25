@@ -111,9 +111,14 @@ cd nrc-turbulence-closure && npm ci && npm test
 
 ## 本轮进展（oracle 复核，已完成）
 
-`docs/oracle-exact.md` 完成了 `docs/oracle-drain.md` 自己标注的待复核项：用逐壳层精确扣除（无速率、无上限）重做 oracle。结论分两半——tgv 上的差距是上限伪影，各向同性算例上"精确匹配真值仍更差"成立。新增量：**可施加比例**（真值抽取中粗网格壳层实际扣得动的部分），32³ 为 64%–94%、64³ 为 85%–87%；它与 oracle/NRC 误差比的相关系数为 −0.64（32³）、−0.72（64³，各 5 点）。新增 `scripts/oracle-exact.ts`、`scripts/doc-oracle-exact.py`、`results/oracle-exact-n{32,64}.json`；并把 `docs/oracle-drain.md` 的手写横幅移进 `scripts/doc-oracle.py`（此前重跑生成器会丢掉它）。
+`docs/oracle-exact.md` 完成了 `docs/oracle-drain.md` 自己标注的待复核项：用逐壳层精确扣除（无速率、无上限）重做 oracle。结论分两半——tgv 上的差距是上限伪影，各向同性算例上"精确匹配真值仍更差"成立。新增量：**可施加比例**（真值抽取中粗网格壳层实际扣得动的部分），32³ 为 64%–94%、64³ 为 85%–87%；它与 oracle/NRC 误差比的相关系数为 −0.64（32³）、−0.72（64³，各 5 点）。新增 `scripts/oracle-exact.ts`（含 `verify` 子命令，已并入 `npm test`，守卫精确扣除的能量核算）、`scripts/doc-oracle-exact.py`、`results/oracle-exact-n{32,64}.json`；并把 `docs/oracle-drain.md` 的手写横幅移进 `scripts/doc-oracle.py`（此前重跑生成器会丢掉它）。
 
 下一轮可做：可施加比例随分辨率的收敛（128³ 的 DNS 已在 `data/3d/subgrid-*.bin`，但需要 128³ 的粗网格对照，成本高）；以及把"可施加比例"作为闭合设计判据——若某壳层的真值抽取长期不可施加，说明该处谱已被闭合自身削得太低。
+
+## 文档维护（本轮修复）
+
+- README 的扩展列表在多次并行合并中出现了重复条目，文档表格也漏了 13 个文件。已去重（按链接目标保留信息量最大的一条）并按文件名补全，描述取各文档标题。合并后请检查这两处。
+- `docs/oracle-drain.md` 顶部的"待复核"横幅此前是手写在文档里的，重跑 `scripts/doc-oracle.py` 会把它抹掉。已移进生成器。**凡是写进文档的更正与横幅，都要写进生成器。**
 
 ## 构建坑（本轮修复）
 

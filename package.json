@@ -2,7 +2,7 @@
   "name": "nrc-turbulence-closure",
   "version": "0.1.0",
   "scripts": {
-    "test": "node --import tsx scripts/turbulence-regression.ts && node --import tsx scripts/three-d.ts verify && node --import tsx scripts/higher-d.ts verify && node --import tsx scripts/basis-solver.ts verify && node --import tsx scripts/certify.ts verify",
+    "test": "node --import tsx scripts/turbulence-regression.ts && node --import tsx scripts/three-d.ts verify && node --import tsx scripts/higher-d.ts verify && node --import tsx scripts/basis-solver.ts verify && node --import tsx scripts/certify.ts verify && node --import tsx scripts/oracle-exact.ts verify",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
