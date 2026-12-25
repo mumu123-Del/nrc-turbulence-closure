@@ -108,6 +108,8 @@ export interface Certificate {
   gradientNorm: bigint;
   /** 3-D only: production of the helicity ∫u·ω. */
   helicityProduction: bigint | null;
+  /** |gradientProduction| / gradientNorm^(3/2) as a floating-point reading of the exact values. */
+  relativeGradientProduction: number;
 }
 
 export function certificates(d: number, K: number, seed: number, amplitude = 3): Certificate {
@@ -152,5 +154,7 @@ export function certificates(d: number, K: number, seed: number, amplitude = 3):
       helicityProduction += 2n * term.re;
     }
   }
-  return { d, K, seed, modes: modes.length, energyProduction, gradientProduction, gradientNorm, helicityProduction };
+  const size = Number(gradientNorm);
+  const relative = gradientProduction === 0n ? 0 : Math.abs(Number(gradientProduction)) / size ** 1.5;
+  return { d, K, seed, modes: modes.length, energyProduction, gradientProduction, gradientNorm, helicityProduction, relativeGradientProduction: relative };
 }

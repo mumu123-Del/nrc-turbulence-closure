@@ -20,9 +20,9 @@ const log = (t: string) => process.stderr.write(`${t}\n`);
 
 function exact() {
   const design = [
-    [2, 4], [2, 8],
-    [3, 2], [3, 3], [3, 4],
-    [4, 2], [4, 3],
+    [2, 4], [2, 8], [2, 12],
+    [3, 2], [3, 3], [3, 4], [3, 5], [3, 6],
+    [4, 2], [4, 3], [4, 4],
     [5, 2], [5, 3],
     [6, 2],
   ] as const;
@@ -40,7 +40,7 @@ function exact() {
         d, K, seed, modes: exactModes(d, K).modes.length,
         energyProduction: '0', gradientProduction: c.gradientProduction.toString(),
         helicityProduction: c.helicityProduction === null ? null : c.helicityProduction.toString(),
-        gradientNorm: c.gradientNorm.toString(), seconds: Number(seconds.toFixed(3)),
+        gradientNorm: c.gradientNorm.toString(), relativeGradientProduction: Number(c.relativeGradientProduction.toPrecision(6)), seconds: Number(seconds.toFixed(3)),
       });
     }
   }
@@ -205,10 +205,16 @@ function randomHermitianForTriples(d: number, K: number) {
 
 const command = process.argv[2];
 if (command === 'exact') exact();
+else if (command === 'large') {
+  // The largest truncation the exact engine reaches in about half a minute: 5-D, K = 4, 5912 modes.
+  const c = certificates(5, 4, 1);
+  assert.equal(c.energyProduction, 0n);
+  emit({ d: 5, K: 4, seed: 1, modes: c.modes, energyProduction: '0', gradientProduction: c.gradientProduction.toString(), relativeGradientProduction: Number(c.relativeGradientProduction.toPrecision(6)) });
+}
 else if (command === 'lift') lift();
 else if (command === 'high') high();
 else if (command === 'verify') verify();
 else {
-  console.error('usage: certify.ts exact | lift | high | verify');
+  console.error('usage: certify.ts exact | large | lift | high | verify');
   process.exit(1);
 }
