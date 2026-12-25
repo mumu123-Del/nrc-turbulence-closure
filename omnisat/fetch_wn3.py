@@ -44,6 +44,8 @@ def main():
     lists = {k: inits(k) for k in ("test", "train", "val")}
     keyed = [(vdc(i), r, k, t) for r, k in enumerate(lists) for i, t in enumerate(lists[k])]
     order = [(k, t) for _, _, k, t in sorted(keyed)]
+    if os.environ.get("WN3_HELPER"):  # second process: every other init ahead of the main one
+        order = order[int(os.environ["WN3_HELPER"])::2]
     print("inits", len(order), flush=True)
 
     def read(g, tab, ix, var, t, s, lead):
