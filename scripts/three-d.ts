@@ -20,6 +20,7 @@ import {
   type Closure3, type Terrain, type Vec3,
 } from '../src/lib/turbulence/solver3';
 import { closure3 } from '../src/lib/turbulence/closures3';
+import { edqnmTransfer } from '../src/lib/turbulence/edqnm';
 import { modes3, prefix3 } from '../src/lib/turbulence/spectral3';
 
 const TAU = 2 * Math.PI;
@@ -63,7 +64,7 @@ function budget(solver: Solver3) {
     enstrophy,
     bulk: solver.state[0][0],
     viscous: 2 * solver.flow.viscosity * enstrophy,
-    closure: drain3(solver.state, solver.closure?.damping(), solver.count),
+    closure: drain3(solver.state, solver.closure?.damping(), solver.count) + (solver.closure?.explicitDrain ?? 0),
     penalty: solver.power.penalty,
     forcing: solver.power.forcing,
   };
@@ -245,6 +246,28 @@ function identity() {
 }
 
 function verify() {
+  {
+    // EDQNM conserves energy for any spectrum and reproduces the textbook Kolmogorov constant.
+    const ks = Array.from({ length: 80 }, (_, j) => 0.25 + 0.5 * j);
+    const T = edqnmTransfer((k) => k ** 4 * Math.exp(-0.6 * k), ks, { viscosity: 0, top: 40, step: 0.5 });
+    const size = T.reduce((a, t) => a + Math.abs(t), 0);
+    assert.ok(Math.abs(T.reduce((a, t) => a + t, 0)) < 1e-12 * size, 'EDQNM conservation');
+    const loss = edqnmTransfer((k) => (k < 1 ? 0 : k ** (-5 / 3)), ks.slice(0, 32), { viscosity: 0, top: 160, step: 0.5, beyond: 16 });
+    const constant = (-0.5 * loss.reduce((a, t) => a + t, 0)) ** (-2 / 3);
+    assert.ok(Math.abs(constant - 1.43) < 0.08, `Kolmogorov constant ${constant}`);
+  }
+  for (const spec of ['dynamic', 'chollet-lesieur', 'spectral-dynamic', 'slope', 'edqnm']) {
+    // Each closure removes exactly the energy it reports: dE/dt = −(viscous + closure).
+    const solver = new Solver3({ n: 32, K: 10, flow: { viscosity: 0.004 }, closure: closure3(spec, 10, 32) });
+    startOverTerrain(solver, 0, 0.8, 5);
+    solver.advance(1, 2, 0.05);
+    const before = moments3(solver.state, solver.modes).energy;
+    solver.dt = 1e-4;
+    solver.step();
+    const after = moments3(solver.state, solver.modes);
+    const lost = drain3(solver.state, solver.closure!.damping(), solver.count) + (solver.closure!.explicitDrain ?? 0) + 2 * 0.004 * after.enstrophy;
+    assert.ok(lost > 0 && Math.abs((before - after.energy) / 1e-4 / lost - 1) < 2e-3, `${spec}: energy budget ${(before - after.energy) / 1e-4} against ${lost}`);
+  }
   {
     const n = 8;
     const fft = new Fft3(n);

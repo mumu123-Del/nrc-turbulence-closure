@@ -409,7 +409,7 @@ export class EdqnmClosure3 implements Closure3 {
   private readonly rate: Float64Array;
   private readonly shell: Int32Array;
 
-  constructor(private readonly K: number) {
+  constructor(private readonly K: number, private readonly lambda?: number) {
     const { k2 } = modes3(K);
     this.rate = new Float64Array(k2.length);
     this.shell = Int32Array.from(k2, (v) => Math.ceil(Math.sqrt(v) - 1e-9));
@@ -427,7 +427,7 @@ export class EdqnmClosure3 implements Closure3 {
     }
     const spectrum = (k: number) => (k > K ? tail(k) : shells[Math.max(1, Math.ceil(k))]);
     const centres = Array.from({ length: K }, (_, i) => i + 0.5);
-    const transfer = edqnmTransfer(spectrum, centres, { viscosity: solver.flow.viscosity, top: 4 * K, step: 0.5, beyond: K });
+    const transfer = edqnmTransfer(spectrum, centres, { viscosity: solver.flow.viscosity, top: 4 * K, step: 0.5, beyond: K, lambda: this.lambda });
     // ν_e of each shell from its loss −T = 2ν_e k²E.
     const eddy = transfer.map((t, i) => (shells[i + 1] > 0 ? Math.max(0, -t / (2 * centres[i] ** 2 * shells[i + 1])) : 0));
     for (let m = 1; m < rate.length; m++) rate[m] = eddy[shell[m] - 1] * modes.k2[m];
@@ -448,7 +448,7 @@ export function closure3(spec: string, K: number, n: number): Closure3 | null {
   if (kind === 'spectral-dynamic') return new SpectralDynamic3(K);
   if (kind === 'balance') return new BalanceClosure3(K, a === 'raw' ? { viscousShare: false } : a === 'shape' ? { shape: Number(b) } : {});
   if (kind === 'slope') return new SlopeClosure3(K, a === 'kappa' ? { kappa: Number(b) } : a === 'shape' ? { shape: Number(b) } : {});
-  if (kind === 'edqnm') return new EdqnmClosure3(K);
+  if (kind === 'edqnm') return new EdqnmClosure3(K, a ? Number(a) : undefined);
   if (kind === 'fixed') return new FixedClosure3(modes3(K), Number(a), Number(b));
   throw new Error(`Unknown closure "${spec}"`);
 }

@@ -14,10 +14,11 @@ export interface EdqnmOptions {
   step: number;
   /** Only triads with a side beyond this cutoff: the transfer to and from the subgrid scales. */
   beyond?: number;
+  lambda?: number;
 }
 
 /** Transfer T at the given wavenumbers for the energy spectrum `spectrum(k)`. */
-export function edqnmTransfer(spectrum: (k: number) => number, wavenumbers: number[], { viscosity, top, step, beyond = 0 }: EdqnmOptions) {
+export function edqnmTransfer(spectrum: (k: number) => number, wavenumbers: number[], { viscosity, top, step, beyond = 0, lambda = LAMBDA }: EdqnmOptions) {
   // Everything that depends on one wavenumber only, on the midpoints (i + ½)·step.
   const size = Math.round(top / step);
   const E = Float64Array.from({ length: size }, (_, i) => spectrum((i + 0.5) * step));
@@ -26,7 +27,7 @@ export function edqnmTransfer(spectrum: (k: number) => number, wavenumbers: numb
   for (let i = 0; i < size; i++) {
     const s = (i + 0.5) * step;
     strain += s * s * E[i] * step;
-    rate[i] = LAMBDA * Math.sqrt(strain) + viscosity * s * s;
+    rate[i] = lambda * Math.sqrt(strain) + viscosity * s * s;
   }
   return wavenumbers.map((k) => {
     const Ek = spectrum(k);

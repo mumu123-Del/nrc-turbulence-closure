@@ -396,12 +396,15 @@ export class LocalClosureNd implements ClosureNd {
   }
 }
 
-/** SlopeClosure3 of closures3.ts in any dimension, with the constants fitted in three. */
+/**
+ * SlopeClosure3 of closures3.ts in any dimension, with the constants fitted in three. `gain` multiplies
+ * κ ∝ C^(−3/2): the Kolmogorov constants 1.72 in 3-D and 1.31 in 4-D (Gotoh et al. 2007) give 1.5.
+ */
 export class SlopeClosureNd implements ClosureNd {
   slope = 0;
   private readonly rate: Float64Array;
 
-  constructor(private readonly K: number, private readonly k2: Float64Array) {
+  constructor(private readonly K: number, private readonly k2: Float64Array, private readonly gain = 1) {
     this.rate = new Float64Array(k2.length);
   }
 
@@ -416,7 +419,7 @@ export class SlopeClosureNd implements ClosureNd {
       rate[m] = k2[m] * (k2[m] / (K * K)) ** (q / 2);
       for (let a = 0; a < solver.d; a++) drained += rate[m] * (solver.state[a][2 * m] ** 2 + solver.state[a][2 * m + 1] ** 2);
     }
-    const strength = drained > 0 ? (kappa * K ** 2.5 * level ** 1.5) / drained : 0;
+    const strength = drained > 0 ? (this.gain * kappa * K ** 2.5 * level ** 1.5) / drained : 0;
     for (let m = 0; m < rate.length; m++) rate[m] *= strength;
   }
 

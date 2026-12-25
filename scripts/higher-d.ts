@@ -42,7 +42,7 @@ function closureFor(spec: string, n: number, K: number, d: number): ClosureNd | 
   const [kind, order, rate] = spec.split(':');
   if (kind === 'none') return null;
   const probe = new SolverNd({ d, n, K, viscosity: 0 });
-  if (kind === 'slope') return new SlopeClosureNd(K, probe.k2);
+  if (kind === 'slope') return new SlopeClosureNd(K, probe.k2, order ? Number(order) : 1);
   if (kind === 'local') return new LocalClosureNd(K, probe.k2);
   if (kind === 'fixed' && Number(order) > 0 && Number(rate) > 0) return new FixedClosureNd(K, probe.k2, Number(order), Number(rate));
   throw new Error(`Unknown closure "${spec}"`);
@@ -254,7 +254,7 @@ function subgrid(d: number, n: number, viscosity: number, seed: number) {
   const K = Math.floor((n - 1) / 3);
   const solver = new SolverNd({ d, n, K, viscosity });
   randomField(solver, seed, 0.5, 2.5);
-  const cuts = (d === 4 ? [5, 6, 7] : [5, 7, 8]).map((cut) => new SolverNd({ d, n, K: cut, viscosity }));
+  const cuts = [5, 6, 7].map((cut) => new SolverNd({ d, n, K: cut, viscosity }));
   for (let t = 1; t <= 6; t++) {
     solver.advance(0.5);
     const full = solver.transfer();
