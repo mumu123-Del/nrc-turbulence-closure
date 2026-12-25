@@ -72,7 +72,7 @@ doc = f'''# 重做 oracle 判决性实验：精确施加真实抽取
 ## 结论
 
 1. **带上限的 oracle 在 tgv 上的失败确实是数值伪影。** 32³ 的 tgv：带上限 {tgv_capped:.3f}，精确施加 {tgv_exact:.3f}，而默认 NRC 是 {exact[32][('tgv', 'nrc')]['error']:.3f}——精确版**略优于** NRC。已发表表格里的"oracle 差一倍"在这一算例上不成立。
-2. **但总体结论经受住了复核。** 64³ 上五个算例**全部**差于 NRC（{min(ratio[64].values()):.2f}–{max(ratio[64].values()):.2f} 倍）；32³ 上四个各向同性/低黏算例也全部更差（{min(ratio[32][c] for c in CASES if c != 'tgv'):.2f}–{max(ratio[32][c] for c in CASES if c != 'tgv'):.2f} 倍），只有 tgv 例外。所以"精确匹配真实抽取不足以保证预报精度"这句话仍然成立，只是理由要换一个。
+2. **"精确匹配抽取量"这一条经受住了复核，但原判定整体被推翻。** 64³ 上五个算例**全部**差于 NRC（{min(ratio[64].values()):.2f}–{max(ratio[64].values()):.2f} 倍）；32³ 上四个各向同性/低黏算例也全部更差（{min(ratio[32][c] for c in CASES if c != 'tgv'):.2f}–{max(ratio[32][c] for c in CASES if c != 'tgv'):.2f} 倍），只有 tgv 例外。所以"匹配抽取量不足以保证预报精度"成立。**但**另一轮复核（[oracle-recheck.md](oracle-recheck.md)）测试了第三种放置——直接施加真值阻尼率 r = L/(2E_truth)，不含 1/E_model——报告它在 12/12 个算例上优于默认 NRC，而本文的精确抽取版在同一张表里同为 0/12，两者一致。因此[原文](oracle-drain.md)"匹配能量收支不足以改善预报"的判定**只对"匹配抽取量"成立**，不能推广到能量收支匹配这一整类目标。
 3. **新的量：真值抽取在粗网格上只有部分是可施加的。** 32³ 上为 {pct(min(rep32.values()))}–{pct(max(rep32.values()))}，64³ 上为 {pct(min(rep64.values()))}–{pct(max(rep64.values()))}。其余部分对应的壳层里没有那么多能量可扣，只能把壳层抽空（32³ 上 {min(exact[32][(c, 'oracle-exact')]['emptiedShells'] for c in CASES)}–{max(exact[32][(c, 'oracle-exact')]['emptiedShells'] for c in CASES)} 次，64³ 上 {min(exact[64][(c, 'oracle-exact')]['emptiedShells'] for c in CASES)}–{max(exact[64][(c, 'oracle-exact')]['emptiedShells'] for c in CASES)} 次）。**"精确匹配 DNS 抽取"这个目标在粗网格上部分不可达**，这是 oracle 实验真正的困难，比速率上限更根本。
 4. **可施加比例越高，oracle 越接近 NRC。** 32³ 上两者的相关系数为 {c32:+.2f}，64³ 上 {c64:+.2f}（各 5 个点，只能算迹象）。最好的例子是 iso-3：可施加 {pct(rep32['iso-3'])}，误差比 {ratio[32]['iso-3']:.2f}；而可施加 {pct(rep32['iso-1'])} 的 iso-1 是 {ratio[32]['iso-1']:.2f}。
 5. **抽空壳层使对数谱误差失去定义。** 五个算例中四个的谱误差为无穷（模型谱在该壳层为零而 DNS 不为零）。唯一有限的是 64³ 的 tgv：{exact[64][('tgv', 'oracle-exact')]['spectrumError']:.2f}，优于 NRC 的 {exact[64][('tgv', 'nrc')]['spectrumError']:.2f}——与[剖面模板研究](profile-template.md)"谱被修好了、预报未必对"一致。
@@ -95,9 +95,10 @@ doc = f'''# 重做 oracle 判决性实验：精确施加真实抽取
 
 ## 与已发表结论的关系
 
-- [oracle-drain.md](oracle-drain.md) 的表格数字本身没有错，错的是把它读成"匹配能量收支不值得追"。在 tgv 上它是上限伪影；在各向同性算例上结论方向不变，但机制不是"匹配了也没用"，而是**匹配不上**——真值抽取有 {pct(1 - min(rep64.values()))} 左右在 64³ 上根本无法施加。
+- [oracle-drain.md](oracle-drain.md) 的表格数字本身没有错，错的是把它读成"匹配能量收支不值得追"。在 tgv 上它是上限伪影；在各向同性算例上方向不变，但机制不是"匹配了也没用"，而是**匹配不上**——真值抽取有 {pct(1 - min(rep64.values()))} 左右在 64³ 上根本无法施加。
+- 正确的目标不是"抽取量"而是"阻尼率"，这一点由 [oracle-recheck.md](oracle-recheck.md) 的 12/12 结果确立，本文的 0/12 与之相容：抽取量在模型谱偏离真值时不可实现，阻尼率则始终有界可施加。
 - [profile-template.md](profile-template.md) 的判定（放置方式决定成败、强度来源不决定）与本文一致，且本文给出了它没有量化的部分：可施加比例。
-- 这也修正了我上一轮在[径向失配](radial-mismatch.md)里的说法"放对位置比总量准确更重要"。更准确的表述是：**位置与总量都要对，而在粗网格上总量本身部分不可达**；单改总量（`nrc:<gain>`）确实不动层下堆积，单改位置而总量不可达则会抽空壳层。
+- 这也修正了我上一轮在[径向失配](radial-mismatch.md)里的说法"放对位置比总量准确更重要"。更准确的表述是：**位置与总量都要对，而在粗网格上"总量"这个目标本身部分不可达**；单改总量（`nrc:<gain>`）不动层下堆积，单改位置而总量不可达则会抽空壳层，而以真值阻尼率为目标两者都不需要。
 
 ## 限制
 
