@@ -124,6 +124,21 @@ E(k)/E₀ = A^(2/3)          谱的畸变（因为 I = k³E，且 Π = sI）
 - 把 Kovasznay 闭合代入吸收层，得到的自洽解在数学上干净，在物理上错。错在它假设层内仍是局地平衡的级串；而层的作用恰恰是破坏局地平衡。
 - 一个可检验的理论被自己的数据否证，这比一个不可检验的"新框架"有用。本文的全部数字可由 `npm run layer` 复现。
 
+## 二维与三维的吸收偏差方向相反，原因在速度
+
+[尺度空间传输](scale-space-transmission.md) 里的三维检验发现相反的迹象：实测通量衰减**快于**线性预言（层吸收过度），而这里二维是实测**慢于**预言（吸收不足）。两者用同一个公式，符号却相反。
+
+`transmission` 命令现在也输出层内的逐壳层速度剖面。把两边都按层入口归一：
+
+{{speed_table}}
+
+- 二维：s 从入口一路上升到 {{speed2d_peak:.2f}} 倍（峰在 k/K = {{speed2d_arg:.2f}}），末端回落到 {{speed2d_end:.2f}} 倍，但整层都明显高于入口。
+- 三维：s 先平后降，k = 0.90K 处降到入口的 {{speed3d_90:.2f}} 倍，到截断处通量归零。
+
+代入 A = exp(−2∫r/s) 就得到实测的符号：速度上升则同样的 r 吸收得更少（二维，实测 {{a2d:.3f}} 对预言 {{p2d:.3f}}，k = 0.98K）；速度下降则吸收得更多（三维，实测 {{a3d:.3f}} 对预言 {{p3d:.3f}}，k = 0.90K）。**所以两侧偏差方向相反不是矛盾，而是同一个公式对相反速度剖面的响应。**
+
+至于速度剖面为什么相反，目前只是猜想：二维闭合把吸收掉的能量全额归还给可分辨尺度，谱被托住而通量继续被驱动，s = Π/I 因此上升；三维没有归还项，阻尼直接削低 E，而 s ∝ √(k³E) 随之下降。要验证需要在三维里也加上能量归还项再测一次，这一轮没有做。
+
 ## 设计反射率 R 是杠杆吗
 
 上一条发现实际透过率是设计值的约 {{transmission_ratio}} 倍。要把透过率压回设计值，就得加大 ln(1/R)。`sensitivity` 命令把 ln(1/R) 从 2 扫到 12（每类流动一条 DNS，128² 网格，两个截断），结果是**加大反而更差**：
@@ -153,6 +168,23 @@ npm run layer -- 2            # 只用一条 DNS
 
 代码：[检验脚本](../scripts/absorbing-layer.ts) · [闭合](../src/lib/turbulence/closures.ts)
 '''
+t3=json.load(open(f'{REPO}/results/transmission-3d.json'))
+prof=t3['speedProfile']; base3=prof[0]['ratio']
+rows3={round(r['fraction'],2):r for r in t3['rows']}
+prof2=[(r['fraction'], r['speed']/rows[0]['speed']) for r in rows]
+speed2d_peak=max(v for _,v in prof2); speed2d_end=prof2[-1][1]
+speed2d_arg=max(prof2,key=lambda x:x[1])[0]
+speed3d_90=next(r['ratio']/base3 for r in prof if abs(r['fraction']-0.90)<0.02)
+assert speed2d_peak>1.5 and speed3d_90<0.8, (speed2d_peak, speed3d_90)
+last2=rows[-1]; a2d=last2['attenuation']/first['attenuation']; p2d=last2['linear']
+r3=rows3[0.9]; a3d=r3['measured']; p3d=r3['predicted']
+assert a2d>p2d and a3d<p3d, (a2d,p2d,a3d,p3d)
+picks2=[0.55,0.69,0.83,0.90,0.98]; picks3=[0.62,0.71,0.81,0.90,1.0]
+cells=[next((f'{v:.2f}' for x,v in prof2 if abs(x-f_)<0.011),'—') for f_ in picks2]
+cells3=[next((f'{r["ratio"]/base3:.2f}' for r in prof if abs(r['fraction']-f_)<0.011),'—') for f_ in picks3]
+speed_table=('| 层内位置 k/K | '+' | '.join(f'{x:.2f}' for x in picks2)+' |\n|---|'+'---:|'*len(picks2)+'\n'
+  '| 二维 s/s(入口) | '+' | '.join(cells)+' |\n| 三维 s/s(入口) | '+' | '.join(cells3)+' |\n\n'
+  '（二维取 128² 强迫湍流的时间平均，见上一节；三维取 64³ Taylor–Green 涡 t = 6–12 的平均，`npm run transmission -- 3d 64`。两边都用各自级串不变量的 Π/I 定义速度，并归一到层入口。）')
 sen=json.load(open(f'{REPO}/results/sensitivity-attenuation.json'))['runs']
 keys=[k for k in ('forced:42','forced:63','small:42','small:63') if k in sen]
 assert len(keys)==4
@@ -168,6 +200,6 @@ atten_table='\n'.join(rows).replace('| -','| −')
 worst12=max(sen[k]['variants']['ln(1/R) = 12'] for k in keys)
 assert worst12>5 and all(min(sen[k]['variants'][f'ln(1/R) = {L}'] for L in ('3','6'))<=1.0 for k in keys)
 transmission_ratio=d['transmissionAtCutoff']/math.exp(-4)
-doc=doc.replace('{atten_table}',atten_table).replace('{worst12}',f'{worst12:.1f}').replace('{transmission_ratio}',f'{transmission_ratio:.0f}')
+doc=doc.replace('{speed_table}',speed_table).replace('{speed2d_peak:.2f}',f'{speed2d_peak:.2f}').replace('{speed2d_end:.2f}',f'{speed2d_end:.2f}').replace('{speed2d_arg:.2f}',f'{speed2d_arg:.2f}').replace('{speed3d_90:.2f}',f'{speed3d_90:.2f}').replace('{a2d:.3f}',f'{a2d:.3f}').replace('{p2d:.3f}',f'{p2d:.3f}').replace('{a3d:.3f}',f'{a3d:.3f}').replace('{p3d:.3f}',f'{p3d:.3f}').replace('{atten_table}',atten_table).replace('{worst12}',f'{worst12:.1f}').replace('{transmission_ratio}',f'{transmission_ratio:.0f}')
 open(f'{REPO}/docs/absorbing-layer.md','w').write(doc)
 print('doc chars',len(doc))

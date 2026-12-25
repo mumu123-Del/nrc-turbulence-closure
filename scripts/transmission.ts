@@ -31,6 +31,11 @@ function threeD(n: number) {
   const lo = Math.round(0.6 * K3);
   const measured3 = new Float64Array(K3 + 1);
   const predicted3 = new Float64Array(K3 + 1);
+  // Local cascade speed per shell, in the same normalisation the closure uses for its window value:
+  // s(k) = Π(k) / [k·E(k)·(k/K)^(2/3)]. In 2-D this ratio rises through the absorbing layer; the
+  // sign in 3-D is the open question in docs/HANDOFF.md.
+  const speedSum = new Float64Array(K3 + 1);
+  const speedSamples = new Float64Array(K3 + 1);
   let count = 0;
   for (let t = 0.5; t <= 12; t += 0.5) {
     solver3.advance(0.5, 2, 0.04);
@@ -58,6 +63,11 @@ function threeD(n: number) {
       flux[j] = total;
     }
     if (!(flux[lo] > 0) || !(closure3.speed > 0)) continue;
+    for (let j = lo; j <= K3; j++) {
+      if (!(content[j] > 0)) continue;
+      speedSum[j] += flux[j] / (j * content[j] * (j / K3) ** (2 / 3)) / closure3.speed;
+      speedSamples[j]++;
+    }
     let chain = 1;
     for (let j = lo; j <= K3; j++) {
       if (j > lo) chain *= Math.exp((-2 * (content[j] > 0 ? drain[j] / content[j] : 0) * Math.log(j / (j - 1))) / (closure3.speed * (j / K3) ** (2 / 3)));
@@ -68,7 +78,11 @@ function threeD(n: number) {
   }
   const rows3 = [];
   for (let j = lo; j <= K3; j += j < K3 - 4 ? 2 : 1) rows3.push({ k: j, fraction: j / K3, measured: measured3[j] / count, predicted: predicted3[j] / count });
-  console.log(JSON.stringify({ case: 'transmission', dimension: 3, n, K: K3, samples: count, designed: Math.exp(-4), rows: rows3 }));
+  const speedProfile: { k: number; fraction: number; ratio: number }[] = [];
+  for (let j = lo; j <= K3; j++) {
+    if (speedSamples[j] > 0) speedProfile.push({ k: j, fraction: j / K3, ratio: speedSum[j] / speedSamples[j] });
+  }
+  console.log(JSON.stringify({ case: 'transmission', dimension: 3, n, K: K3, samples: count, designed: Math.exp(-4), rows: rows3, speedProfile }));
 }
 
 if (process.argv[2] === '3d') {
