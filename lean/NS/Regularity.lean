@@ -50,7 +50,7 @@ theorem global_regularity (ν : ℝ) (hν : 0 < ν) (a0 : K → V) (D : Datum a0
               * Real.exp ((ν - 47 / 125 * ∑' p, ‖a0 p‖ / klen p) / (8 * ν))) ∧
       -- smooth: every derivative has an absolutely convergent Fourier series
       (∀ t, 0 < t → ∀ n : ℕ, Summable fun p => klen p ^ n * ‖u t p‖) := by
-  obtain ⟨u, h0, hc, hs, hX, hE, hY, heq, hG⟩ := global_solution ν hν a0 D small
+  obtain ⟨u, h0, hc, hs, hX, hE, hY, heq, hG, _⟩ := global_solution ν hν a0 D small
   have gap : 0 < ν - 47 / 125 * ∑' p, ‖a0 p‖ / klen p := by linarith
   have M : Mild ν a0 u := by
     refine ⟨h0, hc, fun t ht => (hs t ht).1, ⟨∑' p, ‖a0 p‖ ^ 2, fun t ht Q => ?_⟩,

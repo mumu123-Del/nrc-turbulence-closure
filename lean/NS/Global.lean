@@ -1,4 +1,4 @@
-import NS.Gevrey
+import NS.Moments
 
 /-!
 # Global solutions of 3D Navier–Stokes on `T³` for `‖u₀‖_{X⁻¹} < (125/47) ν`
@@ -206,7 +206,12 @@ theorem global_solution (ν : ℝ) (hν : 0 < ν) (a0 : K → V) (D : Datum a0)
         ∑ p ∈ Q, Real.exp ((ν - 47 / 125 * ∑' p, ‖a0 p‖ / klen p) / (2 * Real.sqrt ν)
               * Real.sqrt t * klen p) * ‖u t p‖ / klen p
           ≤ (∑' p, ‖a0 p‖ / klen p)
-              * Real.exp ((ν - 47 / 125 * ∑' p, ‖a0 p‖ / klen p) / (8 * ν))) := by
+              * Real.exp ((ν - 47 / 125 * ∑' p, ‖a0 p‖ / klen p) / (8 * ν))) ∧
+      (∀ w : K → ℝ, (∀ p, 0 ≤ w p) → (∀ p, w (-p) = w p) → (∀ p q, w (p + q) ≤ w p * w q) →
+        (Summable fun p => w p * ‖a0 p‖ / klen p) →
+        47 / 125 * (∑' p, w p * ‖a0 p‖ / klen p) < ν →
+        ∀ t, 0 ≤ t → ∀ Q : Finset K,
+          ∑ p ∈ Q, w p * ‖u t p‖ / klen p ≤ ∑' p, w p * ‖a0 p‖ / klen p) := by
   set X0 := ∑' p, ‖a0 p‖ / klen p with hX0
   set E0 := ∑' p, ‖a0 p‖ ^ 2 with hE0
   have E00 : 0 ≤ E0 := tsum_nonneg fun _ => sq_nonneg _
@@ -481,8 +486,24 @@ theorem global_solution (ν : ℝ) (hν : 0 < ν) (a0 : K → V) (D : Datum a0)
       (fun _ _ => div_nonneg (mul_nonneg (Real.exp_pos _).le (norm_nonneg _)) (klen_nonneg _))
       Q).trans ?_
     exact gevrey_apriori (box (φ n)) ν hν (u (φ n)) (sol (φ n)) X0 (X0n _) small t ht
+  -- weighted bounds pass to the limit
+  have wW : ∀ w' : K → ℝ, (∀ p, 0 ≤ w' p) → (∀ p, w' (-p) = w' p) →
+      (∀ p q, w' (p + q) ≤ w' p * w' q) → (Summable fun p => w' p * ‖a0 p‖ / klen p) →
+      47 / 125 * (∑' p, w' p * ‖a0 p‖ / klen p) < ν → ∀ t, 0 ≤ t → ∀ Q : Finset K,
+        ∑ p ∈ Q, w' p * ‖w t p‖ / klen p ≤ ∑' p, w' p * ‖a0 p‖ / klen p := by
+    intro w' w0 ev sub hs hsm t ht Q
+    have nn : ∀ p, ∀ v : V, 0 ≤ w' p * ‖v‖ / klen p := fun p v =>
+      div_nonneg (mul_nonneg (w0 _) (norm_nonneg _)) (klen_nonneg _)
+    refine le_of_tendsto' (tendsto_finsetSum _ fun p _ =>
+      ((lim t ht p).norm.const_mul _).div_const _) fun n => ?_
+    refine (sumU (φ n) t (fun p v => w' p * ‖v‖ / klen p) (by simp) nn Q).trans ?_
+    refine weighted_apriori (box (φ n)) ν hν.le w' w0 ev sub (u (φ n)) (sol (φ n)) _ ?_ hsm t ht
+    unfold Xw
+    simp only [U0n]
+    rw [sum_coe_sort (box (φ n)) (fun p => w' p * ‖a0 p‖ / klen p)]
+    exact hs.sum_le_tsum _ fun p _ => nn p _
   refine ⟨w, winit, wcont, fun t ht => ⟨wzero t ht, wreal t ht, wdiv t ht⟩, fun t ht => ?_,
-    fun t ht => ?_, wY, fun t ht p => ⟨summable_term (wE t ht) p, ?_⟩, wG⟩
+    fun t ht => ?_, wY, fun t ht p => ⟨summable_term (wE t ht) p, ?_⟩, wG, wW⟩
   · have n0 : ∀ p, 0 ≤ ‖w t p‖ / klen p := fun p => div_nonneg (norm_nonneg _) (klen_nonneg _)
     exact ⟨summable_of_sum_le n0 (wX t ht), Real.tsum_le_of_sum_le n0 (wX t ht)⟩
   · exact ⟨summable_of_sum_le (fun _ => sq_nonneg _) (wE t ht),
