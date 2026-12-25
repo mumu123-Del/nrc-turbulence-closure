@@ -1,0 +1,7 @@
+N=1 nonlinear: inside max err 0.00e+00, outside norm 0.121098667775 vs 0.121098667775
+N=2 nonlinear: inside max err 6.07e-18, outside norm 0.124453860565 vs 0.124453860565
+N=3 nonlinear: inside max err 6.07e-18, outside norm 0.164597555980 vs 0.164597555980
+N=4 nonlinear: inside max err 1.21e-17, outside norm 0.253827510932 vs 0.253827510932
+symmetrised estimate: max ratio lhs/rhs = 0.528595 (must be <= 1)
+nonlinear kernel max error: 7.772e-16
+column bound: max(exact - bound) = -1.786e-10 (must be <= 1e-9), tightest exact/bound = 1.000000

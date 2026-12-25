@@ -12,7 +12,11 @@ cd nrc-turbulence-closure && npm ci && npm test
 
 默认分支是 `folk`（建仓时生成的名字，不是 `main`）。
 
-## 最新方向（优先接这里）：计算机辅助正则性证书
+## 最新一轮：连续振幅区间证书
+
+请先读 [`research/continuum/HANDOFF.md`](../research/continuum/HANDOFF.md)。下一节是再上一轮的逐点证书。
+
+## 逐点证书（上一轮）
 
 代码 `research/`，文档 `docs/regularity-certificate.md`（由 `research/report.py` 从 `research/doc.template.md` 生成，**改模板不要改生成结果**）。重跑：`bash research/run.sh`（4 核约 15–20 分钟，单个 g++ 编译，无依赖）。
 
