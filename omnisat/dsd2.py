@@ -19,47 +19,39 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def fetch():
+    """Aerosol at the disdrometers (the previous-hour patches come from fetch_dsd_fast.py)."""
     import fetch_aero
-    from fetch_dsd import SITES, patches
+    from fetch_dsd import SITES
 
     d = np.load(f"{DATA}/dsd.npz")
     fetch_aero.LAT = np.array([v[0] for v in SITES.values()])
     fetch_aero.LON = np.array([v[1] for v in SITES.values()]) % 360
+
+    def aero(t):
+        t = dt.datetime.fromtimestamp(int(t), UTC).replace(tzinfo=None)
+        c = t - dt.timedelta(hours=6)
+        c = c.replace(hour=c.hour // 6 * 6)
+        try:
+            return fetch_aero.valid(c, t)
+        except Exception as e:
+            print("FAILED aero", t, repr(e)[:100], flush=True)
+            return np.full((len(SITES), 3), np.nan, np.float32)
+
     out = {}
     for split in ("train", "test"):
-        ts = [dt.datetime.fromtimestamp(int(t), UTC).replace(tzinfo=None) for t in d[f"{split}_t"]]
-
-        def prev(t):
-            try:
-                return patches(t - dt.timedelta(hours=1)).astype(np.float16)
-            except Exception as e:
-                print("FAILED sat", t, repr(e)[:100], flush=True)
-                return np.full((len(SITES), 16, 32, 32), np.nan, np.float16)
-
-        def aero(t):
-            c = t - dt.timedelta(hours=6)
-            c = c.replace(hour=c.hour // 6 * 6)
-            try:
-                return fetch_aero.valid(c, t)
-            except Exception as e:
-                print("FAILED aero", t, repr(e)[:100], flush=True)
-                return np.full((len(SITES), 3), np.nan, np.float32)
-
-        with ThreadPoolExecutor(4) as ex:
-            out[f"{split}_aero"] = np.stack(list(ex.map(aero, ts)))
+        with ThreadPoolExecutor(6) as ex:
+            out[f"{split}_aero"] = np.stack(list(ex.map(aero, d[f"{split}_t"])))
         print(split, "aerosol done", flush=True)
-        with ThreadPoolExecutor(2) as ex:
-            out[f"{split}_prev"] = np.stack(list(ex.map(prev, ts)))
-        print(split, "previous hour done", flush=True)
     np.savez(f"{DATA}/dsd2.npz", **out)
 
 
 def main():
     d, e = np.load(f"{DATA}/dsd.npz"), np.load(f"{DATA}/dsd2.npz")
+    p = np.load(f"{DATA}/dsd_prev.npz")
 
     def build(k):
         now = feats(d[f"{k}_x"], range(16))
-        before = feats(e[f"{k}_prev"], range(16))
+        before = feats(p[f"{k}_prev"], range(16))
         sites = d[f"{k}_x"].shape[1]
         change = now[..., :-sites] - before[..., :-sites]
         a = e[f"{k}_aero"].astype(np.float32)
