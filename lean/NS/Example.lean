@@ -1,4 +1,4 @@
-import NS.Global
+import NS.Regularity
 
 /-!
 # The hypotheses of `global_solution` are satisfiable by non-zero data
@@ -59,5 +59,12 @@ example : Datum (shear 1.3) ∧ 47 / 125 * ∑' p, ‖shear 1.3 p‖ / klen p < 
     1 < ∑' p, ‖shear 1.3 p‖ / klen p := by
   rw [shear_norm _ (by norm_num)]
   exact ⟨shear_datum _, by norm_num, by norm_num⟩
+
+/-- the full regularity theorem applies to this datum at `ν = 1` -/
+example : ∃ u : ℝ → K → V, Mild 1 (shear 1.3) u ∧
+    ∀ t, 0 < t → ∀ n : ℕ, Summable fun p => klen p ^ n * ‖u t p‖ := by
+  obtain ⟨u, h1, _, _, _, h5⟩ := global_regularity 1 one_pos (shear 1.3) (shear_datum _)
+    (by rw [shear_norm _ (by norm_num)]; norm_num)
+  exact ⟨u, h1, h5⟩
 
 end NS

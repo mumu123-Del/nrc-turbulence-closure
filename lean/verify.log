@@ -1,0 +1,21 @@
+⚠ [18447/18469] Built NS.Pair (121s)
+⚠ [18449/18469] Built NS.Kernel (123s)
+⚠ [18451/18469] Built NS.Integrated (64s)
+⚠ [18453/18469] Built NS.Galerkin (75s)
+⚠ [18455/18469] Built NS.Apriori (69s)
+⚠ [18457/18469] Built NS.Gevrey (112s)
+⚠ [18459/18469] Built NS.Global (95s)
+⚠ [18461/18469] Built NS.Unique (101s)
+⚠ [18463/18469] Built NS.Regularity (64s)
+⚠ [18465/18469] Built NS.Example (66s)
+⚠ [18467/18469] Built NS (62s)
+'NS.paired_sq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.nonlinear_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.galerkin_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.global_solution' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.weighted_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.gevrey_apriori' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.uniqueness' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.global_regularity' depends on axioms: [propext, Classical.choice, Quot.sound]
+OK: all proofs check, only the three standard axioms.
+verify exit 0

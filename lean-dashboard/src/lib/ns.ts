@@ -1,20 +1,83 @@
-export type Vec = [number, number, number];
-export type C3 = { re: Vec; im: Vec };
-export type Mode = { k: Vec; a: C3 };
-
+/**
+ * Galerkin Navier–Stokes on T³ = [0,2π]³, modes with max|k_i| ≤ N, k ≠ 0:
+ *   ∂t u_p = -ν|p|² u_p - i Σ_q (p·u_q) P_p u_{p-q}
+ * This is the finite system covered by `NS.gevrey_apriori` in the Lean development.
+ */
 export const LAMBDA = 47 / 125;
-export const PREPRINT = 2 / (3 * Math.sqrt(3));
+export const FAMILIES = ["random", "taylor-green", "shear"] as const;
+export type Family = (typeof FAMILIES)[number];
+export type Sample = { t: number; plain: number; weighted: number | null; radius: number | null };
+export type Result = {
+  family: Family;
+  ratio: number;
+  viscosity: number;
+  seed: number;
+  x0: number;
+  gap: number;
+  bound: number | null;
+  nonlinearRatio: number;
+  modes: number;
+  samples: Sample[];
+};
 
-const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const sub = (a: Vec, b: Vec, s: number): Vec => [a[0] - s * b[0], a[1] - s * b[1], a[2] - s * b[2]];
-const size = (a: C3) => Math.sqrt(dot(a.re, a.re) + dot(a.im, a.im));
-const project = (k: Vec, v: Vec): Vec => sub(v, k, dot(k, v) / dot(k, k));
+const N = 3;
+const STEPS = 80;
 
-export const tri = (x: number) => 1 - 4 * Math.abs(x - Math.round(x));
-export const G = (t: number) => 0.5 / Math.sqrt(1 + Math.exp(-2 * t));
-export const aw = (t: number) => 0.016 * tri(t / 0.7) + 0.004 * tri(t / 0.35);
+type Vec = [number, number, number];
 
-export type Family = "random" | "taylor-green" | "shear" | "two-shell";
+const wave: Vec[] = [];
+for (let x = -N; x <= N; x++)
+  for (let y = -N; y <= N; y++)
+    for (let z = -N; z <= N; z++) if (x || y || z) wave.push([x, y, z]);
+const M = wave.length;
+const len = wave.map((k) => Math.hypot(...k));
+const index = new Map(wave.map((k, i) => [k.join(), i]));
+// pairs[p][q] = index of p - q, or -1 when it leaves the box (or is zero)
+const pairs = wave.map((p) =>
+  Int16Array.from(wave, (q) => index.get([p[0] - q[0], p[1] - q[1], p[2] - q[2]].join()) ?? -1),
+);
+
+/** state layout: 6 numbers per mode, (re x,y,z, im x,y,z) */
+function nonlinearity(u: Float64Array, out: Float64Array) {
+  for (let p = 0; p < M; p++) {
+    const [px, py, pz] = wave[p];
+    let ax = 0, ay = 0, az = 0, bx = 0, by = 0, bz = 0;
+    const row = pairs[p];
+    for (let q = 0; q < M; q++) {
+      const r = row[q];
+      if (r < 0) continue;
+      const i = 6 * q, j = 6 * r;
+      const cr = px * u[i] + py * u[i + 1] + pz * u[i + 2];
+      const ci = px * u[i + 3] + py * u[i + 4] + pz * u[i + 5];
+      ax += cr * u[j] - ci * u[j + 3];
+      ay += cr * u[j + 1] - ci * u[j + 4];
+      az += cr * u[j + 2] - ci * u[j + 5];
+      bx += cr * u[j + 3] + ci * u[j];
+      by += cr * u[j + 4] + ci * u[j + 1];
+      bz += cr * u[j + 5] + ci * u[j + 2];
+    }
+    const k2 = px * px + py * py + pz * pz;
+    const a = (ax * px + ay * py + az * pz) / k2;
+    const b = (bx * px + by * py + bz * pz) / k2;
+    out.set([ax - a * px, ay - a * py, az - a * pz, bx - b * px, by - b * py, bz - b * pz], 6 * p);
+  }
+}
+
+/** right-hand side without viscosity: -i N(u) */
+function forcing(u: Float64Array, out: Float64Array, work: Float64Array) {
+  nonlinearity(u, work);
+  for (let i = 0; i < 6 * M; i += 6)
+    for (let c = 0; c < 3; c++) {
+      out[i + c] = work[i + c + 3];
+      out[i + c + 3] = -work[i + c];
+    }
+}
+
+const size = (u: Float64Array, p: number) => {
+  let s = 0;
+  for (let c = 0; c < 6; c++) s += u[6 * p + c] ** 2;
+  return Math.sqrt(s);
+};
 
 function rng(seed: number) {
   let s = seed >>> 0 || 1;
@@ -26,61 +89,86 @@ function rng(seed: number) {
   };
 }
 
-/** Real, divergence-free field: every mode k is accompanied by -k with the conjugate amplitude. */
-export function makeField(family: Family, seed: number): Mode[] {
-  const out = new Map<string, Mode>();
+/** real, divergence-free datum: each mode k comes with -k carrying the conjugate amplitude */
+function datum(family: Family, seed: number) {
+  const u = new Float64Array(6 * M);
   const add = (k: Vec, re: Vec, im: Vec) => {
-    if (!dot(k, k)) return;
-    const a = { re: project(k, re), im: project(k, im) };
-    if (size(a) < 1e-12) return;
-    out.set(k.join(), { k, a });
-    const m: Vec = [0 - k[0], 0 - k[1], 0 - k[2]];
-    out.set(m.join(), { k: m, a: { re: a.re, im: [-a.im[0], -a.im[1], -a.im[2]] } });
+    const k2 = k[0] ** 2 + k[1] ** 2 + k[2] ** 2;
+    const project = (v: Vec) => {
+      const d = (v[0] * k[0] + v[1] * k[1] + v[2] * k[2]) / k2;
+      return v.map((x, i) => x - d * k[i]);
+    };
+    const a = project(re), b = project(im);
+    u.set([...a, ...b], 6 * index.get(k.join())!);
+    u.set([...a, ...b.map((x) => -x)], 6 * index.get(k.map((x) => 0 - x).join())!);
   };
-  const r = rng(seed);
-  const g = (): Vec => [2 * r() - 1, 2 * r() - 1, 2 * r() - 1];
   if (family === "shear") add([1, 0, 0], [0, 1, 0], [0, 0, 0]);
   else if (family === "taylor-green") {
-    // (sin x cos y cos z, -cos x sin y cos z, 0)
-    for (const sy of [1, -1]) for (const sz of [1, -1])
-      add([1, sy, sz], [0, 0, 0], [-1 / 8, sy / 8, 0]);
-  } else if (family === "two-shell") {
-    // two wavelength groups with length ratio close to sqrt(2)
-    for (const k of [[2, 0, 0], [0, 2, 0], [0, 0, 2], [2, 2, 0], [0, 2, 2], [2, 0, 2], [2, -2, 0]] as Vec[])
-      add(k, g(), g());
+    for (const sy of [1, -1])
+      for (const sz of [1, -1]) add([1, sy, sz], [0, 0, 0], [-1 / 8, sy / 8, 0]);
   } else {
-    for (let i = 0; i < 24; i++) {
-      const k = g().map((x) => Math.round(3 * x)) as Vec;
-      add(k, g(), g());
-    }
+    const r = rng(seed);
+    const g = (): Vec => [2 * r() - 1, 2 * r() - 1, 2 * r() - 1];
+    for (let x = 0; x <= 1; x++)
+      for (let y = -1; y <= 1; y++)
+        for (let z = -1; z <= 1; z++)
+          if (x > 0 || y > 0 || (y === 0 && z > 0)) add([x, y, z], g(), g());
   }
-  return [...out.values()];
+  return u;
 }
 
-/** Exact evaluation of the three norms for a finite Fourier field. */
-export function evaluate(field: Mode[]) {
-  let low = 0, high = 0;
-  for (const m of field) {
-    const len = Math.sqrt(dot(m.k, m.k));
-    low += size(m.a) / len;
-    high += size(m.a) * len;
+export function evaluate(family: Family, ratio: number, viscosity: number, seed: number): Result {
+  const u = datum(family, seed);
+  let raw = 0;
+  for (let p = 0; p < M; p++) raw += size(u, p) / len[p];
+  const scale = (ratio * viscosity) / raw;
+  for (let i = 0; i < u.length; i++) u[i] *= scale;
+  const x0 = ratio * viscosity;
+  const gap = viscosity - LAMBDA * x0;
+  const applies = gap > 0;
+
+  const work = new Float64Array(6 * M);
+  nonlinearity(u, work);
+  let num = 0, y = 0;
+  for (let p = 0; p < M; p++) {
+    num += size(work, p) / len[p];
+    y += size(u, p) * len[p];
   }
-  const conv = new Map<string, { k: Vec; v: C3 }>();
-  for (const p of field)
-    for (const q of field) {
-      const k: Vec = [p.k[0] + q.k[0], p.k[1] + q.k[1], p.k[2] + q.k[2]];
-      if (!dot(k, k)) continue;
-      const cr = dot(k, p.a.re), ci = dot(k, p.a.im);
-      const br = project(k, q.a.re), bi = project(k, q.a.im);
-      const key = k.join();
-      let e = conv.get(key);
-      if (!e) conv.set(key, (e = { k, v: { re: [0, 0, 0], im: [0, 0, 0] } }));
-      for (let i = 0; i < 3; i++) {
-        e.v.re[i] += cr * br[i] - ci * bi[i];
-        e.v.im[i] += cr * bi[i] + ci * br[i];
-      }
+
+  const T = 2 / viscosity;
+  const dt = T / STEPS;
+  const k1 = new Float64Array(6 * M), k2 = new Float64Array(6 * M), mid = new Float64Array(6 * M);
+  const samples: Sample[] = [];
+  const record = (t: number) => {
+    const radius = applies ? (gap / (2 * Math.sqrt(viscosity))) * Math.sqrt(t) : null;
+    let plain = 0, weighted = 0;
+    for (let p = 0; p < M; p++) {
+      const a = size(u, p) / len[p];
+      plain += a;
+      if (radius !== null) weighted += Math.exp(radius * len[p]) * a;
     }
-  let nonlinear = 0;
-  for (const { k, v } of conv.values()) nonlinear += size(v) / Math.sqrt(dot(k, k));
-  return { modes: field.length, low, high, nonlinear, ratio: low * high > 0 ? nonlinear / (low * high) : 0 };
+    samples.push({ t, plain, weighted: radius === null ? null : weighted, radius });
+  };
+  record(0);
+  // Heun scheme with the exact viscous integrating factor
+  const decay = len.map((k) => Math.exp(-viscosity * k * k * dt));
+  for (let n = 1; n <= STEPS; n++) {
+    forcing(u, k1, work);
+    for (let i = 0; i < u.length; i++) mid[i] = decay[(i / 6) | 0] * (u[i] + dt * k1[i]);
+    forcing(mid, k2, work);
+    for (let i = 0; i < u.length; i++) {
+      const e = decay[(i / 6) | 0];
+      u[i] = e * u[i] + (dt / 2) * (e * k1[i] + k2[i]);
+    }
+    if (u.some((v) => !Number.isFinite(v) || Math.abs(v) > 1e8))
+      throw new Error("数值积分不稳定：请降低 ‖u₀‖₋₁/ν");
+    record(n * dt);
+  }
+  return {
+    family, ratio, viscosity, seed, x0, gap,
+    bound: applies ? x0 * Math.exp(gap / (8 * viscosity)) : null,
+    nonlinearRatio: num / (x0 * y),
+    modes: M,
+    samples,
+  };
 }

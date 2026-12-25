@@ -1,63 +1,63 @@
-import KernelChart from "@/components/KernelChart";
 import Lab from "@/components/Lab";
 
-const proofs = [
-  ["逐对估计（平方平均形式）", "paired_sq", "Pair.lean"],
-  ["‖P(u·∇u)‖₋₁ ≤ (47/125)‖u‖₋₁‖u‖₁", "nonlinear_bound", "Integrated.lean"],
-  ["Galerkin 整体解与能量相消", "galerkin_exists", "Galerkin.lean"],
-  ["与截断阶数无关的先验界", "apriori", "Apriori.lean"],
-  ["完整方程的整体解", "global_solution", "Global.lean"],
+const repo = "https://github.com/mumu123-Del/nrc-turbulence-closure/tree/folk/lean";
+
+const theorems = [
+  ["存在", "global_solution", "实值、无散、有限能量的初值有整体解"],
+  ["唯一", "uniqueness", "在 L^∞X⁻¹ ∩ L¹X¹ 类中唯一；这一条对任意大小的初值成立"],
+  ["解析", "gevrey_apriori", "t > 0 时解析半径至少为 (d/2)·√(t/ν)"],
+  ["光滑", "global_regularity", "t > 0 时 Σ|p|ⁿ|u_p(t)| 对每个 n 有限"],
 ];
 
 export default function HomePage() {
   return (
-    <main className="min-h-screen bg-slate-950 px-5 py-12 text-slate-100">
-      <div className="mx-auto max-w-4xl space-y-14">
+    <main className="min-h-screen bg-stone-50 px-5 py-12 text-stone-900">
+      <div className="mx-auto max-w-4xl space-y-12">
         <header>
-          <p className="text-sm font-medium text-emerald-400">三维周期 Navier–Stokes · Lean 4 验证</p>
-          <h1 className="mt-3 text-4xl font-semibold leading-tight">
-            ‖u₀‖₋₁ &lt; (125/47) ν ≈ 2.66 ν 时，整体解存在
+          <p className="text-sm font-medium text-teal-800">三维周期 Navier–Stokes · Lean 4</p>
+          <h1 className="mt-3 text-3xl font-semibold leading-snug sm:text-4xl">
+            ‖u₀‖₋₁ &lt; (125/47) ν 时，解整体存在、唯一且光滑
           </h1>
-          <p className="mt-4 text-slate-400">
-            u₀ 为环面 [0,2π]³ 上实值、无散、零均值、有限能量的初值，‖u‖₋₁ = Σ|û_k|/|k|。
+          <p className="mt-4 leading-7 text-stone-600">
+            环面 [0,2π]³ 上零均值无散初值，‖u‖₋₁ = Σ|û_k|/|k|。记 d = ν − (47/125)‖u₀‖₋₁。
           </p>
-          <p className="mt-4 border-l-4 border-amber-400 pl-4 text-amber-100">
-            这不是千禧年问题的解：它仍然是小初值定理。相对已知最好的通用常数（约 2.598）只提高约 2.4%。
-            1/2 常数与逐对上界 2/(3√3) 来自已有文献。唯一性与光滑性没有在 Lean 中证明，本工作未经同行评审。
+          <p className="mt-4 border-l-4 border-amber-600 pl-4 leading-7 text-stone-700">
+            这不是千禧年问题的解：大初值完全没有触及。小初值下的存在、唯一和 √t 解析半径是经典结果
+            （Lei–Lin；Bae）。这里的增量是门槛约 2.66ν（此前文献约 2.60ν），并且全部由 Lean 检查。未经同行评审。
           </p>
         </header>
 
         <section>
-          <h2 className="text-2xl font-semibold">为什么常数能降低</h2>
-          <p className="mb-5 mt-3 leading-7 text-slate-400">
-            最坏的逐对估计只在两个波长之比为 √2 时取到，而一个场里的所有频率对不可能同时处在这个比值上。
-            在核上加一个正定函数（周期三角波）只会使双重求和变大，却把逐点上确界压低到 0.376。
+          <h2 className="text-2xl font-semibold">机器验证的定理</h2>
+          <dl className="mt-4 divide-y divide-stone-200 border-y border-stone-200">
+            {theorems.map(([title, name, text]) => (
+              <div key={name} className="grid gap-1 py-3 sm:grid-cols-[4rem_1fr_12rem]">
+                <dt className="font-semibold">{title}</dt>
+                <dd className="text-stone-700">{text}</dd>
+                <dd className="text-sm text-stone-500 sm:text-right"><code>{name}</code></dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-3 text-sm text-stone-600">
+            无 sorry，公理仅 propext、Classical.choice、Quot.sound。
+            <a className="ml-1 text-teal-800 underline" href={repo}>查看源码与复查脚本</a>
           </p>
-          <KernelChart />
         </section>
 
         <section>
-          <h2 className="text-2xl font-semibold">实验台</h2>
-          <p className="mb-5 mt-3 text-slate-400">
-            服务器对所选的有限 Fourier 场精确做卷积（双精度），检验不等式并对照各个判据。
+          <h2 className="text-2xl font-semibold">解析性为什么不损失常数</h2>
+          <p className="mt-3 leading-7 text-stone-700">
+            非线性估计实际控制的是逐对范数之和。给每个模态乘上偶的、次可乘的权重 e^(η|p|) 后，
+            加权场仍是实值无散场，于是同一个 47/125 直接适用；权重随时间增长带来的项由耗散吸收。
+          </p>
+        </section>
+
+        <section>
+          <h2 className="text-2xl font-semibold">对照上界做一次数值实验</h2>
+          <p className="mb-5 mt-3 text-stone-600">
+            服务器积分截断系统，比较解析加权范数与定理给出的上界。
           </p>
           <Lab />
-        </section>
-
-        <section>
-          <h2 className="text-2xl font-semibold">Lean 中已证明的内容</h2>
-          <ul className="mt-4 divide-y divide-slate-800">
-            {proofs.map(([text, name, file]) => (
-              <li key={name} className="flex flex-wrap justify-between gap-2 py-3">
-                <span>{text}</span>
-                <code className="text-sm text-slate-400">{name} · {file}</code>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-4 text-sm text-slate-400">
-            无 sorry，仅使用 propext、Classical.choice、Quot.sound。源码与复核脚本：
-            <a className="text-emerald-400 underline" href="https://github.com/mumu123-Del/nrc-turbulence-closure/tree/folk/lean">GitHub 仓库 lean/ 目录</a>。
-          </p>
         </section>
       </div>
     </main>

@@ -3,14 +3,14 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "NS 整体解 · Lean 验证",
-  description: "三维周期 Navier–Stokes 小初值整体存在性的 Lean 验证与实验台",
+  title: "三维 Navier–Stokes：Lean 验证的整体正则性门槛",
+  description: "‖u₀‖₋₁ < (125/47)ν 时解整体存在、唯一、光滑（非千禧年问题的解）",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="zh-CN">
-      <body className="bg-slate-950 text-slate-100 antialiased">{children}</body>
+      <body className="bg-stone-50 text-stone-900 antialiased">{children}</body>
     </html>
   );
 }

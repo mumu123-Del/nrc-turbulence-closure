@@ -1,2 +1,2 @@
-import NS.Global
+import NS.Regularity
 import NS.Example

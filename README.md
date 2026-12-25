@@ -1,5 +1,7 @@
 # 无反射级串闭合（NRC）
 
+> **Lean（三维 NS）**：‖u₀‖₋₁ < (125/47)ν 时整体存在、唯一、光滑（非千禧年问题的解），见 [lean/README.md](lean/README.md)，交接见 [lean/HANDOFF.md](lean/HANDOFF.md)。
+
 > **satfusion（多星三维大气重构）**：见 [satfusion/README.md](satfusion/README.md)，交接见 [satfusion/HANDOFF.md](satfusion/HANDOFF.md)。
 
 用于二维湍流大涡模拟的次网格闭合。它把网格截断当作尺度空间中的开放边界，从流场中实测拟能向小尺度输送的速度，据此确定截断附近应当吸收多少。不需要逐例调参，也不需要高分辨率资料。
