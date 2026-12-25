@@ -43,7 +43,7 @@ def sample_patches(region, st, coef, rng, batch):
     return tuple(torch.cat(a) for a in zip(*items)), torch.cat(ys)
 
 
-def loss_fn(model, inputs, y, res_std):
+def loss_fn(model, inputs, y, res_std, pointwise=False):
     if not model.noise:
         return ((model(*inputs, res_std) - y) / res_std).pow(2).mean()
     # fair two-member CRPS, evaluated pointwise and on 6x6 block-sums of the error
@@ -56,6 +56,8 @@ def loss_fn(model, inputs, y, res_std):
         return torch.nn.functional.avg_pool2d(x, 3)
 
     a, b, y = a / res_std, b / res_std, y / res_std
+    if pointwise:  # the marginal-only objective of FGN
+        return crps(a, b, y)
     return crps(a, b, y) + 0.5 * crps(pooled(a), pooled(b), pooled(y))
 
 
@@ -74,6 +76,8 @@ def main():
     p.add_argument("--no-prior", action="store_true")
     p.add_argument("--no-dtr", action="store_true")
     p.add_argument("--noise", action="store_true")
+    p.add_argument("--pointwise", action="store_true", help="pointwise CRPS only (FGN recipe)")
+    p.add_argument("--smooth", action="store_true", help="smooth exact conservation layer")
     p.add_argument("--init", help="warm start from another run name")
     a = p.parse_args()
 
@@ -85,10 +89,10 @@ def main():
     train = common.Region(a.data, "train", "eastasia")
     val = common.Region(a.data, "val", "eastasia")
     st = common.compute_stats(train)
-    model = Downscaler(not a.no_constrain, not a.no_prior, not a.no_dtr, a.noise, a.width)
+    model = Downscaler(not a.no_constrain, not a.no_prior, not a.no_dtr, a.noise, a.width, smooth=a.smooth)
     coef = common.fit_prior(train, st) if model.prior else None
     if a.init:
-        src = torch.load(f"{a.runs}/{a.init}/model.pt", weights_only=False)
+        src = torch.load(a.init if a.init.endswith(".pt") else f"{a.runs}/{a.init}/model.pt", weights_only=False)
         print("warm start; new keys:", model.load_state_dict(src["model"], strict=False).missing_keys[:3])
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=0.01)
     start, history = 0, []
@@ -108,7 +112,7 @@ def main():
         for g in opt.param_groups:
             g["lr"] = lr
         inputs, y = sample_patches(train, st, coef, rng, a.batch)
-        loss = loss_fn(model, inputs, y, st["res_std"])
+        loss = loss_fn(model, inputs, y, st["res_std"], a.pointwise)
         opt.zero_grad()
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)

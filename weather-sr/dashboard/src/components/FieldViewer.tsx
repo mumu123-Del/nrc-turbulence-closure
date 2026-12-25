@@ -16,6 +16,9 @@ const PANEL_LABELS: Record<string, string> = {
   bicubic: "双三次插值",
   model: "模型的一个集合成员（0.25°）",
   truth: "ERA5 真值（0.25°）",
+  coarse: "FGN 成员粗化到 1.5°（降尺度器的输入）",
+  ours: "粗场 + 我们的守恒降尺度（0.25°）",
+  native: "WeatherNext 2 原生 0.25° 同一成员",
 };
 
 // viridis-like anchor colours
@@ -48,7 +51,7 @@ function Panel({ data, width, height, title }: { data: Uint8Array; width: number
   );
 }
 
-export default function FieldViewer() {
+export default function FieldViewer({ dir = "cases" }: { dir?: string }) {
   const [meta, setMeta] = useState<Meta | null>(null);
   const [region, setRegion] = useState("eastasia");
   const [variable, setVariable] = useState(0);
@@ -56,11 +59,11 @@ export default function FieldViewer() {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    fetch("/cases/meta.json").then((r) => r.json()).then(setMeta).catch(() => setFailed(true));
-  }, []);
+    fetch(`/${dir}/meta.json`).then((r) => r.json()).then(setMeta).catch(() => setFailed(true));
+  }, [dir]);
   useEffect(() => {
     let active = true;
-    fetch(`/cases/${region}.bin`)
+    fetch(`/${dir}/${region}.bin`)
       .then((r) => {
         if (!r.ok) throw new Error(r.statusText);
         return r.arrayBuffer();
@@ -70,7 +73,7 @@ export default function FieldViewer() {
     return () => {
       active = false;
     };
-  }, [region]);
+  }, [region, dir]);
 
   if (failed) return <p className="text-sm text-rose-300">样例场加载失败，请刷新页面。</p>;
   const ready = meta && loaded?.region === region;

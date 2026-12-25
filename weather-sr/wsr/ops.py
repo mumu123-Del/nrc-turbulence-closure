@@ -33,6 +33,48 @@ def project(y, c, w, smooth_iters=3):
     return y + d.repeat_interleave(FACTOR, 2).repeat_interleave(FACTOR, 3)
 
 
+def _axis_operator(n_fine, weights):
+    """Interpolation U (fine x coarse) and (A U)^-1 along one axis."""
+    n = n_fine // FACTOR
+    eye = torch.eye(n, dtype=torch.float64)
+    U = F.interpolate(eye[:, None, :, None], size=(n_fine, 1), mode="bicubic",
+                      align_corners=False)[:, 0, :, 0].T
+    A = torch.zeros(n, n_fine, dtype=torch.float64)
+    for i in range(n):
+        block = weights[i * FACTOR:(i + 1) * FACTOR]
+        A[i, i * FACTOR:(i + 1) * FACTOR] = block / block.sum()
+    return torch.linalg.inv(A @ U)
+
+
+def project_smooth(y, c, w):
+    """Smooth Exact Conservation (SEC): coarsen(result) == c with a C1-smooth correction.
+
+    Solve (A U) d (A U)^T = c - A y for the coarse field d and add U d, where U is
+    bicubic upsampling and A the area-weighted block mean. Area weights depend on
+    latitude only, so A U factorises into two small 1-D matrices. Unlike a
+    block-constant correction this leaves no jumps at coarse-cell edges.
+    """
+    w = w.expand(y.shape[0], 1, y.shape[2], 1).double()
+    r = (c.double() - coarsen(y.double(), w))
+    lon_inv = _axis_operator(y.shape[3], torch.ones(y.shape[3], dtype=torch.float64))
+    if bool((w == w[:1]).all()):
+        d = torch.einsum("ij,bcjk,lk->bcil", _axis_operator(y.shape[2], w[0, 0, :, 0]), r, lon_inv)
+    else:  # training patches from different latitudes
+        d = torch.stack([torch.einsum("ij,cjk,lk->cil", _axis_operator(y.shape[2], w[b, 0, :, 0]),
+                                      r[b], lon_inv) for b in range(len(y))])
+    return y + smooth_up(d.float())
+
+
+def edge_jump_ratio(x):
+    """Mean |neighbour difference| across coarse-cell edges / inside cells (1 = no grid texture)."""
+    out = []
+    for dim in (-1, -2):
+        d = x.diff(dim=dim).abs().movedim(dim, -1)
+        edge = torch.arange(d.shape[-1]) % FACTOR == FACTOR - 1
+        out.append(d[..., edge].mean((-2, -1)) / d[..., ~edge].mean((-2, -1)))
+    return (out[0] + out[1]) / 2
+
+
 def static_features(z, lsm, lat, w):
     """Fine-grid static inputs (7,H,W). Only local, region-independent quantities."""
     z = torch.as_tensor(z, dtype=torch.float32)[None, None] / 1000.0  # km
