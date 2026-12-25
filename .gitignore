@@ -6,3 +6,6 @@ next-env.d.ts
 .turbulence/
 .render/
 __pycache__/
+
+# local long-running control logs
+.run/

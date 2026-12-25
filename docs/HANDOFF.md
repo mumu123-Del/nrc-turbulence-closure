@@ -26,6 +26,8 @@ cd nrc-turbulence-closure && npm ci && npm test
 
 ## 待办，按价值排序
 
+**本轮新增（形状—强度对照，已完成 32³）**：`docs/order-control.md`、`scripts/order-control.ts`、`src/lib/turbulence/orderControl.ts`。结论：固定 r(K) 后 p 仍决定阻尼向低波数延伸的宽度，p=1/2 过强，p=4 较平衡，p=8 保留顶端堆积；不要把之前“降低 p 更好”解释成纯形状效应。64³ 可运行 `npm run order-control -- 64 36`，结果写入 `results/order-control-n64.json`，再跑 `python3 scripts/doc-order-control.py`。
+
 **下一步建议（本轮新增）**
 
 - `docs/layer-shape.md`（已回答）：p 是唯一实际旋钮，ln(1/R) 不影响可分辨谱。开放问题：p = 4 的 "干净 −5/3" 有多少来自对可分辨尺度的额外阻尼？可用固定总抽取量（而非固定光学厚度或固定峰值率）的归一化来回答。实现时注意：不能用初始场上的总抽取量做归一化（初始场在层作用处能量为零），要用层实际作用的波段上的量。
@@ -86,6 +88,8 @@ cd nrc-turbulence-closure && npm ci && npm test
 `npm run build` 在本沙箱中失败，错误为 `CssSyntaxError: tailwindcss: globals.css:2:11354: Missed semicolon`。这发生在**所有**提交上，包括之前已经成功构建过的提交。`npm ci` 全量重装后依然失败，所以不是 node_modules 损坏。研究内容不受影响：`npm test`、`npm run typecheck`、`npm run lint` 全部通过。CI 也会因此失败，但这不代表研究内容有问题。下一轮如果 build 仍然失败，先检查 Tailwind/PostCSS 版本是否与 package-lock.json 一致。
 
 ## 已知的坑（都踩过）
+- **同一账号可能有另一个会话同时推送不相关的大目录**（如 `weather-sr/`）。推送前先 fetch；合并时只解决 `package.json`/README 冲突，不要删除对方文件。
+
 
 - **沙箱会在轮次之间重置，`/tmp` 会丢。** 上一轮 90 MB 的 DNS 数据因此丢失，重算花了 34 分钟。所以：任何要保留的数据必须写进仓库（`data/`、`results/`），不要留在 `/tmp`。已入库的二维 DNS（54 MB）和三维参考解（24 MB）不会丢。
 - **不要用 `pkill -f <模式>` 杀后台任务**，模式会匹配到正在执行的那条 shell 命令本身，把自己的会话杀掉。用 `pgrep -x node` 再逐个检查 `/proc/<pid>/cmdline`。
