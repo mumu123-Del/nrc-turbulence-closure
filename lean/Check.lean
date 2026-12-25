@@ -9,3 +9,13 @@ import NS
 #print axioms NS.global_regularity
 #check @NS.uniqueness
 #check @NS.global_regularity
+#print axioms NS.weighted_apriori
+#print axioms NS.classical_of_coeff
+#print axioms NS.navierStokes_small
+#print axioms NS.navierStokes_large_viscosity
+#print axioms NS.feffermanB_small
+#print NS.FeffermanB1
+#print NS.IsSolution1
+#print NS.SmoothDatum1
+#check @NS.navierStokes_small
+#check @NS.feffermanB_small
