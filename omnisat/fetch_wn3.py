@@ -3,6 +3,7 @@
 T2m comes from the 0.05 degree station head (WN3's strongest output at stations); wind and cloud from 0.1 degree.
 Needs Python >= 3.12 and icechunk >= 2.   python fetch_wn3.py
 """
+import json
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -24,6 +25,9 @@ def open_wn3(res):
 
 def main():
     st = stations()
+    nmain = len(st)
+    if os.path.exists(os.path.join(os.path.dirname(__file__), "aux_stations.json")):
+        st = st + json.load(open(os.path.join(os.path.dirname(__file__), "aux_stations.json")))  # same global fields
     lat, lon = np.array([s["lat"] for s in st]), np.array([s["lon"] for s in st]) % 360
     g5, g1 = open_wn3("0-05"), open_wn3("0-1")
     ix5 = (np.round((lat + 90) / 0.05).astype(int), np.round(lon / 0.05).astype(int) % 7200)
@@ -69,11 +73,13 @@ def main():
             for L in LEADS:
                 jobs["w", L] = ex.submit(read, g1, tix1, ix1, "wind_speed_10m", t, "p50", L)
                 jobs["c", L] = ex.submit(read, g1, tix1, ix1, "total_cloud_cover_atmosphere", t, "p50", L)
-            np.savez(path,
-                     t=np.stack([np.stack([jobs["t", L, q].result() for q in QS], -1) for L in LEADS], 1),
-                     t_prev=jobs["t_prev"].result(),
-                     wind=np.stack([jobs["w", L].result() for L in LEADS], 1),
-                     cloud=np.stack([jobs["c", L].result() for L in LEADS], 1))
+            arr = dict(t=np.stack([np.stack([jobs["t", L, q].result() for q in QS], -1) for L in LEADS], 1),
+                       t_prev=jobs["t_prev"].result(),
+                       wind=np.stack([jobs["w", L].result() for L in LEADS], 1),
+                       cloud=np.stack([jobs["c", L].result() for L in LEADS], 1))
+            out = {k: v[:nmain] for k, v in arr.items()}
+            out.update({k + "_aux": v[nmain:] for k, v in arr.items()})
+            np.savez(path, **out)
             print(count, split, init, f"{time.time() - t0:.0f}s", flush=True)
 
 
