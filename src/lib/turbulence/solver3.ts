@@ -389,9 +389,12 @@ export class CascadeClosure3 implements Closure3 {
   private flux = NaN;
   private density = NaN;
 
-  /** With `observe` the closure only measures: it never damps. */
+  /**
+   * With `observe` the closure only measures: it never damps. `returnEnergy` is off by default in
+   * three dimensions, so that every earlier result is unchanged; switch it on to match the 2-D closure.
+   */
   constructor(modes: Modes3, design: Partial<NrcDesign> = {}, private readonly observe = false) {
-    this.design = { ...NRC_DESIGN, ...design };
+    this.design = { ...NRC_DESIGN, returnEnergy: false, ...design };
     const K = modes.K;
     this.first = Math.max(1, Math.round(this.design.window[0] * K));
     this.last = Math.max(this.first + 1, Math.round(this.design.window[1] * K));
@@ -456,7 +459,23 @@ export class CascadeClosure3 implements Closure3 {
     this.speed = Math.min(Math.max(measured, low), high);
     this.steps[measured < low ? 'floor' : measured > high ? 'ceiling' : 'measured']++;
     const r0 = this.observe ? 0 : (design.order - (design.estimator === 'local' ? this.exponent : 2 / 3) / 2) * this.speed * design.attenuation;
-    for (m = 0; m < this.rate.length; m++) this.rate[m] = r0 * this.profile[m];
+    if (design.returnEnergy) {
+      // Energy per mode is w·Σ_c|û|², so removing the energy-weighted mean rate makes the closure
+      // change the resolved total energy by nothing.
+      let weighted = 0;
+      let shaped = 0;
+      for (let i = 0; i < this.rate.length; i++) {
+        let p = 0;
+        for (let c = 0; c < 3; c++) p += state[c][2 * i] ** 2 + state[c][2 * i + 1] ** 2;
+        const w = i === 0 ? 0.5 : 1;
+        weighted += w * p;
+        shaped += w * p * this.profile[i];
+      }
+      const back = weighted > 0 ? shaped / weighted : 0;
+      for (m = 0; m < this.rate.length; m++) this.rate[m] = r0 * (this.profile[m] - back);
+    } else {
+      for (m = 0; m < this.rate.length; m++) this.rate[m] = r0 * this.profile[m];
+    }
   }
 
   damping() {

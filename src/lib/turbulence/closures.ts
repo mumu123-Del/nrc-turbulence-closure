@@ -33,6 +33,11 @@ export const NRC_DESIGN = {
   estimator: 'flux' as 'flux' | 'local',
   /** κ of the local estimator, s = κ·ω_K. */
   kappa: KAPPA,
+  /**
+   * Return the energy drained by the layer to the resolved scales (the −returned·k² term).
+   * Switching it off is the control of docs/return-energy.md.
+   */
+  returnEnergy: true,
 };
 
 export type NrcDesign = typeof NRC_DESIGN;
@@ -145,7 +150,7 @@ export class NonReflectingClosure implements Closure {
     this.speed = Math.min(Math.max(measured, low), high);
     this.steps[measured < low ? 'floor' : measured > high ? 'ceiling' : 'measured']++;
     const r0 = (design.order - this.exponent / 2) * this.speed * design.attenuation;
-    const returned = drained / enstrophy;
+    const returned = design.returnEnergy ? drained / enstrophy : 0;
     for (m = 0; m < count; m++) rate[m] = r0 * (profile[m] - returned * k2[m]);
   }
 
