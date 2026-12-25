@@ -114,30 +114,48 @@ function lift() {
 }
 
 function high() {
-  for (const [d, n, K, viscosity] of [[5, 8, 2, 0.02], [6, 4, 1, 0.02]] as const) {
+  // n^d grids, K = n/3, random solenoidal start rescaled to unit energy, integrated for a long span.
+  const cases = [[5, 8, 2, 30], [6, 4, 1, 30]] as const;
+  for (const [d, n, K, span] of cases) {
+    const viscosity = 0.02;
     const solver = new SolverNd({ d, n, K, viscosity });
     const random = seededRandom(71);
     const field = Array.from({ length: d }, () => Float64Array.from({ length: n ** d }, () => random() - 0.5));
     solver.loadPhysical(field);
-    // Rescale to unit energy so that the numbers are readable.
     const factor = Math.sqrt(0.5 / solver.energy());
     for (const component of solver.state) for (let i = 0; i < component.length; i++) component[i] *= factor;
     solver.speed = 0;
     const start = solver.energy();
     const begin = solver.gradient();
     let budget = 0;
-    const span = 0.5;
-    solver.dt = span / 20;
-    for (let i = 0; i < 20; i++) {
+    let monotone = true;
+    let previous = start;
+    let low = Infinity;
+    let high = 0;
+    let steps = 0;
+    const began = performance.now();
+    while (solver.time < span - 1e-9) {
       budget += 2 * viscosity * solver.gradient() * solver.dt;
       solver.step();
+      steps++;
+      const now = solver.energy();
+      if (now > previous + 1e-12) monotone = false;
+      previous = now;
+      if (solver.time > 5) {
+        low = Math.min(low, now);
+        high = Math.max(high, now);
+      }
+      if (!solver.isFinite()) break;
     }
     emit({
-      d, n, K, modes: solver.count, viscosity,
-      energyStart: start, energyEnd: solver.energy(),
-      gradientStart: begin, dissipatedByBudget: budget, loss: start - solver.energy(),
-      finite: solver.isFinite(), relativeBudgetResidual: Math.abs(start - solver.energy() - budget) / budget,
+      d, n, K, modes: solver.count, viscosity, span, steps, seconds: (performance.now() - began) / 1000,
+      energyStart: start, energyEnd: solver.energy(), gradientStart: begin,
+      dissipatedByBudget: budget, loss: start - solver.energy(),
+      finite: solver.isFinite(), monotone,
+      relativeBudgetResidual: Math.abs(start - solver.energy() - budget) / budget,
+      lateRange: [low, high],
     });
+    log(`high d = ${d} done in ${steps} steps`);
   }
 }
 
