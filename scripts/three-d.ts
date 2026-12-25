@@ -19,6 +19,7 @@ import {
   CascadeClosure3, FixedClosure3, Solver3, drain3, moments3, spectrum3, startOverTerrain, terrainMask,
   type Closure3, type Terrain, type Vec3,
 } from '../src/lib/turbulence/solver3';
+import { closure3 } from '../src/lib/turbulence/closures3';
 import { modes3, prefix3 } from '../src/lib/turbulence/spectral3';
 
 const TAU = 2 * Math.PI;
@@ -30,8 +31,10 @@ const REFERENCE = ROUGH ? 'data/3d/terrain-reference-rough.bin' : 'data/3d/terra
 const log = (text: string) => process.stderr.write(`${text}\n`);
 const emit = (result: object) => console.log(JSON.stringify(result));
 
-function closureFor(spec: string, K: number): Closure3 | null {
+function closureFor(spec: string, K: number, n: number): Closure3 | null {
   const [kind, order, rate] = spec.split(':');
+  // The closures of closures3.ts under their own names.
+  if (['dynamic', 'chollet-lesieur', 'spectral-dynamic', 'slope'].includes(kind)) return closure3(spec, K, n);
   if (kind === 'none') return null;
   // `adaptive:<ln(1/R)>` changes the transmission of the absorbing layer; the default is the 2-D value 4.
   if (kind === 'adaptive') return new CascadeClosure3(modes3(K), order ? { attenuation: Number(order) } : {});
@@ -47,7 +50,7 @@ function terrainSolver(n: number, spec: string, force = 0) {
     n, K,
     flow: { viscosity: CASE.viscosity, force },
     obstacle: { mask: terrainMask(n, TERRAIN), eta: CASE.eta },
-    closure: closureFor(spec, K),
+    closure: closureFor(spec, K, n),
   });
 }
 
@@ -136,7 +139,7 @@ function les(n: number, specs: string[]) {
 
 function taylorGreen(n: number, spec: string) {
   const K = Math.floor(n / 3);
-  const solver = new Solver3({ n, K, flow: { viscosity: 1 / 1600 }, closure: closureFor(spec, K) });
+  const solver = new Solver3({ n, K, flow: { viscosity: 1 / 1600 }, closure: closureFor(spec, K, n) });
   const u = solver.physicalVelocity();
   const dx = TAU / n;
   for (let ix = 0; ix < n; ix++) {
