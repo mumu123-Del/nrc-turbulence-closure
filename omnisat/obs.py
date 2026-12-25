@@ -66,26 +66,30 @@ def main():
     asia = [a for a in asia if 22 <= a["lat"] <= 45 and 112 <= a["lon"] <= 146]
     print("candidates", len(us), len(asia))
     cand = spread(us, int(N_US * 1.4), 1) + spread(asia, int(N_ASIA * 1.6), 2)
+    fixed = None
+    if os.path.exists(f"{HERE}/stations.json"):  # the station list is frozen once written
+        fixed = json.load(open(f"{HERE}/stations.json"))
+        cand = fixed
     t0, t1 = dt.datetime(2026, 6, 29), dt.datetime(2026, 12, 23)
     frames = []
     for i in range(0, len(cand), 60):
         frames.append(fetch([c["id"] for c in cand[i:i + 60]], t0, t1))
         print("obs chunk", i, len(frames[-1]), flush=True)
         time.sleep(2)
-    df = pd.concat(frames)
+    df = pd.concat(frames, ignore_index=True)
     t = pd.to_datetime(df["valid"]).astype("datetime64[s]").astype("int64")
-    # a routine report belongs to the nearest full hour
-    df["hour"] = ((t + 1800) // 3600).astype("int64")
-    df = df[np.abs(t - df["hour"] * 3600) <= 900].drop_duplicates(["station", "hour"], keep="last")
+    # strictly causal: hour H only takes reports issued in (H - 20 min, H]
+    df["hour"] = ((t + 3599) // 3600).astype("int64")
+    df = df[df["hour"] * 3600 - t < 1200].assign(t=t).sort_values("t").drop_duplicates(["station", "hour"], keep="last")
     h0 = epoch(t0) // 3600
     nh = epoch(t1) // 3600 - h0
     n_hours_ok = df.dropna(subset=["tmpf"]).groupby("station").size()
     good = [c for c in cand if n_hours_ok.get(c["id"], 0) >= 0.7 * nh]
-    sel = spread([c for c in good if c["network"].endswith("_ASOS") and "__" not in c["network"]], N_US, 3) \
-        + spread([c for c in good if "__" in c["network"]], N_ASIA, 4)
+    sel = fixed or (spread([c for c in good if "__" not in c["network"]], N_US, 3)
+                    + spread([c for c in good if "__" in c["network"]], N_ASIA, 4))
     rng = np.random.default_rng(20261225)
     unseen = set(rng.choice(len(sel), len(sel) // 4, replace=False).tolist())
-    for i, s in enumerate(sel):
+    for i, s in enumerate(sel if fixed is None else []):
         s["unseen"] = i in unseen
         s["region"] = "asia" if "__" in s["network"] else "us"
     arr = np.full((len(sel), nh, 5), np.nan, np.float32)

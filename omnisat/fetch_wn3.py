@@ -55,7 +55,7 @@ def main():
         return np.full(len(st), np.nan, np.float32)
 
     t0 = time.time()
-    with ThreadPoolExecutor(7) as ex:
+    with ThreadPoolExecutor(int(os.environ.get("WN3_THREADS", "4"))) as ex:
         for count, (split, init) in enumerate(order):
             path = f"{DATA}/wn3/{split}_{epoch(init)}.npz"
             if os.path.exists(path):
