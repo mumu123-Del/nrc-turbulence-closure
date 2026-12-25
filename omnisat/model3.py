@@ -332,6 +332,40 @@ def make_net(G, Md):
     return Net(b["q"].shape[1], b["tok"].shape[2], b["static"].shape[1])
 
 
+def dsd_pretrain(net, seed):
+    """Teach the satellite encoder raindrop spectra (rain yes/no, Dm, log10 Nw) on the 2024 disdrometer pairs."""
+    d = np.load(f"{DATA}/dsd.npz")
+    x, y = d["train_x"].astype(np.float32), d["train_y"].astype(np.float32)
+    x = x.reshape(-1, 16, 16, 2, 16, 2).mean((3, 5))
+    y = y.reshape(-1, 3)
+    ok = np.isfinite(x[:, 12]).all((1, 2)) & np.isfinite(y[:, 0])
+    x, y = x[ok], y[ok]
+    now = np.concatenate([x[:, :6], (x[:, 6:] - 270) / 30], 1)
+    z = nz(np.concatenate([now, np.zeros_like(now), np.ones_like(now[:, :1])], 1))
+    z = torch.from_numpy(np.clip(z, -5, 5))
+    rain = torch.from_numpy((y[:, 0] > 0.1).astype(np.float32))
+    reg = torch.from_numpy(np.nan_to_num((y[:, 1:] - np.nanmean(y[:, 1:], 0)) / np.nanstd(y[:, 1:], 0)))
+    has = torch.from_numpy(np.isfinite(y[:, 1:]).astype(np.float32))
+    torch.manual_seed(seed)
+    head = nn.Linear(32, 3)
+    mods = [net.band, net.cnn, net.centre, head]
+    opt = torch.optim.AdamW([p for m in mods for p in m.parameters()], lr=3e-3, weight_decay=0.05)
+    rng = np.random.default_rng(seed)
+    for step in range(400):
+        ix = torch.from_numpy(rng.integers(0, len(z), 128))
+        a = z[ix]
+        if step % 2:
+            a = a.flip(-1)
+        a = a * (2 * torch.sigmoid(net.band(a.mean((2, 3)))))[:, :, None, None]
+        o = head(torch.cat([net.cnn(a), net.centre(a[:, :, 7:9, 7:9].mean((2, 3)))], 1))
+        loss = F.binary_cross_entropy_with_logits(o[:, 0], rain[ix])
+        loss = loss + 0.5 * (F.smooth_l1_loss(o[:, 1:], reg[ix], reduction="none") * has[ix]).sum() / (has[ix].sum() + 1)
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+    print("dsd pretrain", seed, "n", len(z), "loss", round(loss.item(), 3), flush=True)
+
+
 def table(G, Md, ix, flag):
     i, s, l = ix[:, 0], ix[:, 1], ix[:, 2]
     f = flag.astype(np.float32)[:, None]
@@ -418,7 +452,7 @@ def main():
     yva = G.y[va[:, 0], va[:, 1], va[:, 2]]
     preds = {t: {} for t in FLAG}
     acc = {}
-    val_full = {t: 0 for t in FLAG}
+    val_full = {}
     hist = {}
     pre = G.index("train", "pre")
     for seed in SEEDS:
@@ -428,18 +462,28 @@ def main():
         _, hist[f"pre_{seed}"] = fit(net, G, Md, pre, seed, 5, 512, 2.5e-3, f"pretrain{seed}")
         torch.save(net.state_dict(), f"{HERE}/weights/omni3_pre_{seed}.pt")
         base = {k: p.clone() for k, p in net.state_dict().items()}
-        for v in ("full", "nosat", "noaero", "nostatic"):
+        for v in ("full", "dsd", "nosat", "noaero", "nostatic"):
             torch.manual_seed(100 + seed)
             net.load_state_dict(base)
+            if v == "dsd":
+                dsd_pretrain(net, seed)
+                torch.manual_seed(100 + seed)
             Md.drop(v)
             _, hist[f"{v}_{seed}"] = fit(net, G, Md, G.index("train", "seen"), seed, 6, 256, 6e-4, f"{v}{seed}")
             torch.save(net.state_dict(), f"{HERE}/weights/omni3_{v}_{seed}.pt")
             for t, f in FLAG.items():
                 acc[v, t] = acc.get((v, t), 0) + predict(net, G, Md, test[t], f) / len(SEEDS)
-                if v == "full":
-                    val_full[t] = val_full[t] + predict(net, G, Md, va, f) / len(SEEDS)
+                if v in ("full", "dsd"):
+                    val_full[v, t] = val_full.get((v, t), 0) + predict(net, G, Md, va, f) / len(SEEDS)
     for (v, t), a in acc.items():
-        preds[t]["net" if v == "full" else f"net_{v}"] = a
+        preds[t][f"net_{v}"] = a
+    vscore = {v: float(sum(c * M.crps(val_full[v, t], yva).mean() for t, c in (("known", 0.75), ("unseen", 0.25))))
+              for v in ("full", "dsd")}
+    chosen = min(vscore, key=vscore.get)
+    print("validation", vscore, "-> main network:", chosen, flush=True)
+    val_full = {t: val_full[chosen, t] for t in FLAG}
+    for t in FLAG:
+        preds[t]["net"] = preds[t][f"net_{chosen}"]
 
     # sparse ablation: only the 217 stations, no pretraining (same number of fine-tune + pretrain passes)
     Gs = Dense(D, sparse=True)
@@ -476,7 +520,7 @@ def main():
     v1 = np.load(f"{HERE}/results/test_predictions.npz")
     tr_seen = G.index("train", "seen")
     res = dict(n_inits={s: int((D.split == s).sum()) for s in ("train", "val", "test")}, aux_stations=G.S - G.S0,
-               oi=G.oi_param, blend_weight_gbm=w, conformal_shift=shifts, history=hist, tracks={})
+               oi=G.oi_param, blend_weight_gbm=w, val_score=vscore, main_variant=chosen, conformal_shift=shifts, history=hist, tracks={})
     dump = {}
     for t in FLAG:
         ix = test[t]
@@ -489,7 +533,8 @@ def main():
         groups = {"all": np.ones(len(y), bool), **{f"lead{v}": l == k for k, v in enumerate(LEADS)},
                   "us": G.region[s] == "us", "asia": G.region[s] == "asia"}
         pairs = [("omni3", "wn3"), ("omni3", "v1"), ("omni3", "linear_dense"), ("omni3", "omni3_nocal"),
-                 ("net", "net_sparse"), ("net", "net_nosat"), ("net", "net_noaero"), ("net", "net_nostatic"),
+                 ("net_full", "net_sparse"), ("net_full", "net_nosat"), ("net_full", "net_noaero"),
+                 ("net_full", "net_nostatic"), ("net_dsd", "net_full"),
                  ("net", "gbm")]
         out = {}
         for g, m in groups.items():
