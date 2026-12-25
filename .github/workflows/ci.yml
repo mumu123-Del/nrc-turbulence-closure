@@ -18,6 +18,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+      # 3D Navier-Stokes regularity certificate: self-test and one small certificate (not portable-flag build).
+      - run: g++ -O2 -fopenmp -ffp-contract=off research/certify.cpp -o /tmp/certify && /tmp/certify --selftest && /tmp/certify --ic tg --amp 3 --N 7 --h 0.005
       # Scores one flow against the DNS records committed in data/dns.
       - run: npm run benchmark -- score decay:2
       - run: npm run build
