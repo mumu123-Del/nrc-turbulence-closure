@@ -1,0 +1,14 @@
+M1 it 250 train 1.1146 val_pinball 1.1109 68s
+M1 it 500 train 0.5337 val_pinball 0.4524 107s
+M1 it 750 train 0.5467 val_pinball 0.3887 145s
+M1 it 1000 train 0.4978 val_pinball 0.4084 185s
+M1 it 1250 train 0.4339 val_pinball 0.3639 225s
+M1 it 1500 train 0.3079 val_pinball 0.3241 262s
+M1 it 1750 train 0.4359 val_pinball 0.2825 298s
+M1 it 2000 train 0.4069 val_pinball 0.2985 339s
+M1 it 2250 train 0.3297 val_pinball 0.2918 384s
+M1 it 2500 train 0.3837 val_pinball 0.2408 422s
+M1 it 2750 train 0.3476 val_pinball 0.2485 461s
+M1 it 3000 train 0.3292 val_pinball 0.2262 498s
+M1 it 3250 train 0.3595 val_pinball 0.2289 532s
+M1 it 3500 train 0.3053 val_pinball 0.2121 3906s
