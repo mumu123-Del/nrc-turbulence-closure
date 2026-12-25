@@ -26,6 +26,8 @@ cd nrc-turbulence-closure && npm ci && npm test
 
 ## 待办，按价值排序
 
+**本轮新增（形状—强度对照，已完成 32³）**：`docs/order-control.md`、`scripts/order-control.ts`、`src/lib/turbulence/orderControl.ts`。结论：固定 r(K) 后 p 仍决定阻尼向低波数延伸的宽度，p=1/2 过强，p=4 较平衡，p=8 保留顶端堆积；不要把之前“降低 p 更好”解释成纯形状效应。64³ 可运行 `npm run order-control -- 64 36`，结果写入 `results/order-control-n64.json`，再跑 `python3 scripts/doc-order-control.py`。
+
 **下一步建议（本轮新增）**
 
 - `docs/layer-order-3d.md`：三维闭合的层阶数 p = 8 造成能量堆积。p = 4 减轻，但同时改变了总阻尼强度，两个因素没有分开。建议固定总抽取量、只改 p，做一次干净的对照。
@@ -80,6 +82,8 @@ cd nrc-turbulence-closure && npm ci && npm test
 **其余文档的生成脚本已随沙箱重置丢失**（它们当时放在沙箱的临时目录，没有入库）。`docs/turbulence.md`、`docs/afsc.md`、`docs/certificates.md`、`docs/three-d-terrain.md`、`docs/scale-space-transmission.md` 现在只能手工编辑；它们的原始数据都还在 `results/` 与 `data/`，需要时可以重写生成脚本。这是上一轮的一个疏忽，别再犯：**任何生成文档的脚本都要入库。**
 
 ## 已知的坑（都踩过）
+- **同一账号可能有另一个会话同时推送不相关的大目录**（如 `weather-sr/`）。推送前先 fetch；合并时只解决 `package.json`/README 冲突，不要删除对方文件。
+
 
 - **沙箱会在轮次之间重置，`/tmp` 会丢。** 上一轮 90 MB 的 DNS 数据因此丢失，重算花了 34 分钟。所以：任何要保留的数据必须写进仓库（`data/`、`results/`），不要留在 `/tmp`。已入库的二维 DNS（54 MB）和三维参考解（24 MB）不会丢。
 - **不要用 `pkill -f <模式>` 杀后台任务**，模式会匹配到正在执行的那条 shell 命令本身，把自己的会话杀掉。用 `pgrep -x node` 再逐个检查 `/proc/<pid>/cmdline`。
