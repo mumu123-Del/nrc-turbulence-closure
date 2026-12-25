@@ -9,6 +9,16 @@ cd nrc-turbulence-closure && npm ci && npm test
 
 默认分支是 `folk`（建仓时生成的名字，不是 `main`）。
 
+## 最新方向（优先接这里）：计算机辅助正则性证书
+
+代码 `research/`，文档 `docs/regularity-certificate.md`（由 `research/report.py` 从 `research/doc.template.md` 生成，**改模板不要改生成结果**）。重跑：`bash research/run.sh`（4 核约 15–20 分钟，单个 g++ 编译，无依赖）。
+
+已完成：tg A = 3…13、无对称性随机初值 A = 6/9 共 12 个证书；A = 30 失败对照；独立 JS 实现复核 A = 3、5、6；`--selftest` 校验 2×2 范数公式。
+
+待办，按价值：(1) 用区间算术或第二套实现复核 A ≥ 8（Python/Rust/MPFR 均可，不要照抄 certify.cpp）；(2) 舍入界改用实测 max|U| 与 ℓ² 范数，让 N = 31 可用，再试 A = 15+；(3) 加权范数降低 Λ；(4) 请懂 PDE 的人审证明；做完整文献检索（至少 arXiv:1402.0487、arXiv:2609.16157）再谈任何“超过已有阈值”。
+
+坑：`pkill -f` 会匹配到自己的 shell；舍入界是先验分析而非区间算术，文档里不要写成“严格区间验证”。
+
 ## 当前状态（截至本文提交时）
 
 | 部分 | 状态 |

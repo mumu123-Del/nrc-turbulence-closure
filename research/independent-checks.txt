@@ -1,0 +1,4 @@
+# node verify_independent.mjs <amp> 7 <h>   (lemma ratios: quadratic 0.1314, linear 0.2942; both must be <= 1)
+{"certified":true,"ic":"tg","amp":3,"N":7,"h":0.005,"T":0.315,"vT_chi_m1":0.9910969621066136,"error_bound":4.886611741905563e-7,"Lambda":0.48631324752165744}
+{"certified":true,"ic":"tg","amp":5,"N":7,"h":0.004,"T":0.484,"vT_chi_m1":0.9929025255165865,"error_bound":0.00003793556630784702,"Lambda":1.9898218251801052}
+{"certified":true,"ic":"tg","amp":6,"N":7,"h":0.004,"T":0.54,"vT_chi_m1":0.999189977320792,"error_bound":0.00023743352879891194,"Lambda":3.245639282581451}
