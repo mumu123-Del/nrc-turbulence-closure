@@ -19,6 +19,8 @@ import {
   CascadeClosure3, FixedClosure3, Solver3, drain3, moments3, spectrum3, startOverTerrain, terrainMask,
   type Closure3, type Terrain, type Vec3,
 } from '../src/lib/turbulence/solver3';
+import { closure3 } from '../src/lib/turbulence/closures3';
+import { edqnmTransfer } from '../src/lib/turbulence/edqnm';
 import { modes3, prefix3 } from '../src/lib/turbulence/spectral3';
 
 const TAU = 2 * Math.PI;
@@ -30,8 +32,10 @@ const REFERENCE = ROUGH ? 'data/3d/terrain-reference-rough.bin' : 'data/3d/terra
 const log = (text: string) => process.stderr.write(`${text}\n`);
 const emit = (result: object) => console.log(JSON.stringify(result));
 
-function closureFor(spec: string, K: number): Closure3 | null {
+function closureFor(spec: string, K: number, n: number): Closure3 | null {
   const [kind, order, rate] = spec.split(':');
+  // The closures of closures3.ts under their own names.
+  if (['dynamic', 'chollet-lesieur', 'spectral-dynamic', 'slope', 'edqnm'].includes(kind)) return closure3(spec, K, n);
   if (kind === 'none') return null;
   // `adaptive:<ln(1/R)>` changes the transmission of the absorbing layer; the default is the 2-D value 4.
   if (kind === 'adaptive') return new CascadeClosure3(modes3(K), order ? { attenuation: Number(order) } : {});
@@ -47,7 +51,7 @@ function terrainSolver(n: number, spec: string, force = 0) {
     n, K,
     flow: { viscosity: CASE.viscosity, force },
     obstacle: { mask: terrainMask(n, TERRAIN), eta: CASE.eta },
-    closure: closureFor(spec, K),
+    closure: closureFor(spec, K, n),
   });
 }
 
@@ -60,7 +64,7 @@ function budget(solver: Solver3) {
     enstrophy,
     bulk: solver.state[0][0],
     viscous: 2 * solver.flow.viscosity * enstrophy,
-    closure: drain3(solver.state, solver.closure?.damping(), solver.count),
+    closure: drain3(solver.state, solver.closure?.damping(), solver.count) + (solver.closure?.explicitDrain ?? 0),
     penalty: solver.power.penalty,
     forcing: solver.power.forcing,
   };
@@ -136,7 +140,7 @@ function les(n: number, specs: string[]) {
 
 function taylorGreen(n: number, spec: string) {
   const K = Math.floor(n / 3);
-  const solver = new Solver3({ n, K, flow: { viscosity: 1 / 1600 }, closure: closureFor(spec, K) });
+  const solver = new Solver3({ n, K, flow: { viscosity: 1 / 1600 }, closure: closureFor(spec, K, n) });
   const u = solver.physicalVelocity();
   const dx = TAU / n;
   for (let ix = 0; ix < n; ix++) {
@@ -242,6 +246,28 @@ function identity() {
 }
 
 function verify() {
+  {
+    // EDQNM conserves energy for any spectrum and reproduces the textbook Kolmogorov constant.
+    const ks = Array.from({ length: 80 }, (_, j) => 0.25 + 0.5 * j);
+    const T = edqnmTransfer((k) => k ** 4 * Math.exp(-0.6 * k), ks, { viscosity: 0, top: 40, step: 0.5 });
+    const size = T.reduce((a, t) => a + Math.abs(t), 0);
+    assert.ok(Math.abs(T.reduce((a, t) => a + t, 0)) < 1e-12 * size, 'EDQNM conservation');
+    const loss = edqnmTransfer((k) => (k < 1 ? 0 : k ** (-5 / 3)), ks.slice(0, 32), { viscosity: 0, top: 160, step: 0.5, beyond: 16 });
+    const constant = (-0.5 * loss.reduce((a, t) => a + t, 0)) ** (-2 / 3);
+    assert.ok(Math.abs(constant - 1.43) < 0.08, `Kolmogorov constant ${constant}`);
+  }
+  for (const spec of ['dynamic', 'chollet-lesieur', 'spectral-dynamic', 'slope', 'edqnm']) {
+    // Each closure removes exactly the energy it reports: dE/dt = −(viscous + closure).
+    const solver = new Solver3({ n: 32, K: 10, flow: { viscosity: 0.004 }, closure: closure3(spec, 10, 32) });
+    startOverTerrain(solver, 0, 0.8, 5);
+    solver.advance(1, 2, 0.05);
+    const before = moments3(solver.state, solver.modes).energy;
+    solver.dt = 1e-4;
+    solver.step();
+    const after = moments3(solver.state, solver.modes);
+    const lost = drain3(solver.state, solver.closure!.damping(), solver.count) + (solver.closure!.explicitDrain ?? 0) + 2 * 0.004 * after.enstrophy;
+    assert.ok(lost > 0 && Math.abs((before - after.energy) / 1e-4 / lost - 1) < 2e-3, `${spec}: energy budget ${(before - after.energy) / 1e-4} against ${lost}`);
+  }
   {
     const n = 8;
     const fft = new Fft3(n);

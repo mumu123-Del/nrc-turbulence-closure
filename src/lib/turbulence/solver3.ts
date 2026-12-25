@@ -31,6 +31,10 @@ export interface Closure3 {
   prepare(solver: Solver3, dt: number): void;
   /** Damping rate per mode. */
   damping(): Float64Array;
+  /** Adds a tendency that is not diagonal in Fourier space, at every Runge–Kutta stage. */
+  addTendency?(u: Vec3, out: Vec3): void;
+  /** Energy per unit time removed by `addTendency` at the start of the latest step. */
+  explicitDrain?: number;
 }
 
 export interface Options3 {
@@ -173,6 +177,7 @@ export class Solver3 {
     const [k1, k2, k3, k4] = slopes;
     this.tendency(state, k1, true);
     this.closure?.prepare(this, dt);
+    this.closure?.addTendency?.(state, k1);
     const rate = this.closure?.damping();
     const k = this.modes.k2;
     for (let m = 0; m < count; m++) {
@@ -184,14 +189,17 @@ export class Solver3 {
       for (let i = 0; i < 2 * count; i++) stage[c][i] = half[i >> 1] * (state[c][i] + 0.5 * dt * k1[c][i]);
     }
     this.tendency(stage, k2, false);
+    this.closure?.addTendency?.(stage, k2);
     for (let c = 0; c < 3; c++) {
       for (let i = 0; i < 2 * count; i++) stage[c][i] = half[i >> 1] * state[c][i] + 0.5 * dt * k2[c][i];
     }
     this.tendency(stage, k3, false);
+    this.closure?.addTendency?.(stage, k3);
     for (let c = 0; c < 3; c++) {
       for (let i = 0; i < 2 * count; i++) stage[c][i] = full[i >> 1] * state[c][i] + dt * half[i >> 1] * k3[c][i];
     }
     this.tendency(stage, k4, false);
+    this.closure?.addTendency?.(stage, k4);
     const s = dt / 6;
     for (let c = 0; c < 3; c++) {
       for (let i = 0; i < 2 * count; i++) {

@@ -4,6 +4,7 @@
 //   verify                       identities and exact solutions in every dimension (part of npm test)
 //   reference <n> <viscosity>    4-D decaying turbulence on n⁴; writes data/4d/reference-<n>.bin
 //   les <n> <closure>…           coarse 4-D runs from the reference, scored against it
+//   subgrid <d> <n> <viscosity> <seed>   exact subgrid loss against the laws fitted in 3-D
 //   timing                       seconds per step of each grid
 //
 // A closure is `none`, `local` (speed from the spectrum, speedlaw.ts) or `fixed:<order>:<rate at K>`.
@@ -11,8 +12,9 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { FftNd } from '../src/lib/turbulence/fftnd';
 import { Solver3, moments3 } from '../src/lib/turbulence/solver3';
-import { FixedClosureNd, LocalClosureNd, SolverNd, type ClosureNd } from '../src/lib/turbulence/solverNd';
+import { FixedClosureNd, LocalClosureNd, SlopeClosureNd, SolverNd, type ClosureNd } from '../src/lib/turbulence/solverNd';
 import { seededRandom } from '../src/lib/turbulence/solver';
+import { shellFit, slopeLaw } from '../src/lib/turbulence/closures3';
 
 const TAU = 2 * Math.PI;
 const log = (t: string) => process.stderr.write(`${t}\n`);
@@ -40,6 +42,7 @@ function closureFor(spec: string, n: number, K: number, d: number): ClosureNd | 
   const [kind, order, rate] = spec.split(':');
   if (kind === 'none') return null;
   const probe = new SolverNd({ d, n, K, viscosity: 0 });
+  if (kind === 'slope') return new SlopeClosureNd(K, probe.k2, order ? Number(order) : 1);
   if (kind === 'local') return new LocalClosureNd(K, probe.k2);
   if (kind === 'fixed' && Number(order) > 0 && Number(rate) > 0) return new FixedClosureNd(K, probe.k2, Number(order), Number(rate));
   throw new Error(`Unknown closure "${spec}"`);
@@ -243,9 +246,47 @@ function les(n: number, specs: string[], viscosity: number) {
   }
 }
 
+/**
+ * The exact subgrid loss at several cutoffs of a decaying flow, against the drain that the
+ * three-dimensional laws κ(n) and q(n) predict. Nothing is fitted here.
+ */
+function subgrid(d: number, n: number, viscosity: number, seed: number) {
+  const K = Math.floor((n - 1) / 3);
+  const solver = new SolverNd({ d, n, K, viscosity });
+  randomField(solver, seed, 0.5, 2.5);
+  const cuts = [5, 6, 7].map((cut) => new SolverNd({ d, n, K: cut, viscosity }));
+  for (let t = 1; t <= 6; t++) {
+    solver.advance(0.5);
+    const full = solver.transfer();
+    for (const cut of cuts) {
+      cut.setState(solver.state);
+      const own = cut.transfer();
+      const { slope, level } = shellFit(cut.shellEnergy(), cut.K);
+      const { kappa, q } = slopeLaw(slope);
+      const loss = new Float64Array(cut.K + 1);
+      const shape = new Float64Array(cut.K + 1);
+      for (let m = 0; m < cut.count; m++) {
+        loss[cut.shell[m]] += own[m] - full[m];
+        let p = 0;
+        for (let a = 0; a < d; a++) p += cut.state[a][2 * m] ** 2 + cut.state[a][2 * m + 1] ** 2;
+        shape[cut.shell[m]] += p * cut.k2[m] * (cut.k2[m] / cut.K ** 2) ** (q / 2);
+      }
+      const total = loss.reduce((x, y) => x + y, 0);
+      const norm = shape.reduce((x, y) => x + y, 0);
+      emit({
+        case: 'subgrid', d, n, viscosity, seed, time: solver.time, K: cut.K, slope, loss: total,
+        kappaMeasured: total / (cut.K ** 2.5 * level ** 1.5), kappaPredicted: kappa,
+        share: Array.from(loss, (v) => v / total), sharePredicted: Array.from(shape, (v) => v / norm),
+        kEta: K * (viscosity ** 3 / (2 * viscosity * solver.gradient())) ** 0.25,
+      });
+    }
+  }
+}
+
 const [command, ...args] = process.argv.slice(2);
 if (command === 'verify') verify();
 else if (command === 'timing') timing();
+else if (command === 'subgrid' && args.length === 4) subgrid(Number(args[0]), Number(args[1]), Number(args[2]), Number(args[3]));
 else if (command === 'reference' && Number(args[0]) > 0 && Number(args[1]) > 0) reference(Number(args[0]), Number(args[1]));
 else if (command === 'les' && Number(args[0]) > 0 && args.length > 2) les(Number(args[0]), args.slice(2), Number(args[1]));
 else {
