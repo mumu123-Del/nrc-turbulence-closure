@@ -212,5 +212,26 @@ rows_b=['| CFL | Δt | 通量 / 上方耗散（k = 23、29、35、38 的平均�
 rows_b+=[f"| {x['cfl']} | {x['dt']:.5f} | {sum(x['ratio'])/len(x['ratio']):.3f} |" for x in timestep['runs']]
 doc=doc.replace('{budget_table}','\n'.join(rows_b)).replace('{offset0}',f'{100*offsets[0]:.0f}')
 doc=doc.replace('{speed_table}',speed_table).replace('{speed2d_peak:.2f}',f'{speed2d_peak:.2f}').replace('{speed2d_end:.2f}',f'{speed2d_end:.2f}').replace('{speed2d_arg:.2f}',f'{speed2d_arg:.2f}').replace('{speed3d_90:.2f}',f'{speed3d_90:.2f}').replace('{a2d:.3f}',f'{a2d:.3f}').replace('{p2d:.3f}',f'{p2d:.3f}').replace('{a3d:.3f}',f'{a3d:.3f}').replace('{p3d:.3f}',f'{p3d:.3f}').replace('{atten_table}',atten_table).replace('{worst12}',f'{worst12:.1f}')
+rf=json.load(open(f'{REPO}/results/resolved-flux.json'))
+fr={r['k']:r for r in rf['rows']}
+assert all(fr[k]['ratio']>0.93 for k in (18,23,29,32)) and fr[38]['ratio']<0.7 and fr[41]['ratio']<0.35
+assert all(v<0.95 for k in (38,40,41) for v in fr[k]['seeds'])
+ft=['| k | k/K | LES 通量 | 滤波 DNS 通量（同样截断在 K） | 比值 | 三个种子 |','|---:|---:|---:|---:|---:|---|']
+ft+=[f"| {r['k']} | {r['k']/rf['K']:.2f} | {r['les']:.2f} | {r['filteredDns']:.2f} | {r['ratio']:.2f} | {', '.join(f'{v:.2f}' for v in r['seeds'])} |" for r in rf['rows']]
+section="""## 用正确的参照重测：层在顶端阻尼过强
+
+上面的检验把 LES 通量与**全分辨率** DNS 通量相比，混入了截断本身的效应。LES 能表示的只有 |k| ≤ K 内部的三波相互作用，所以公平的参照是：把同一时刻的 DNS 场截断到 K，再算它携带的通量。同样的种子、同样的时刻（`npm run resolved-flux`）：
+
+"""+'\n'.join(ft)+"""
+
+- 在 0.43K–0.76K，两者相差不超过 7%。
+- 偏差集中在顶端：0.90K 处 LES 只有参照的 """+f"{fr[38]['ratio']:.0%}"+"""，0.98K 处只有 """+f"{fr[41]['ratio']:.0%}"+"""，三个种子一致。
+- 因此相对真值，**吸收层在顶端阻尼过强**。本文前面“实测通量高于线性预言”只说明线性输运模型高估了衰减，**不**说明层吸收不足。
+- 这是先验意义上的比较：它不说明减弱阻尼会改善预报。敏感性扫描里 ln(1/R) = 3 与 4 的预报误差相差约 1%。
+- k ≤ 12 处比值 0.88–0.90，种子间差异大（0.82–1.01），这里不解读。
+
+"""
+assert '## 限制' in doc
+doc=doc.replace('## 限制',section+'## 限制',1)
 open(f'{REPO}/docs/absorbing-layer.md','w').write(doc)
 print('doc chars',len(doc))

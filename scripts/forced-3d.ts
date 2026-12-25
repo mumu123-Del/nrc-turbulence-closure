@@ -72,7 +72,8 @@ function save() {
 pin();
 const began = performance.now();
 while (stats.time < until - 1e-9) {
-  solver.advance(0.5, 1.6, 0.05);
+  // RK4 is stable up to |u|·K·dt = 2.83.
+  solver.advance(0.5, 2.3, 0.05);
   pin();
   stats.time += 0.5;
   const { energy, enstrophy } = moments3(solver.state, modes);
