@@ -44,15 +44,11 @@ npm run kovasznay -- 128 0.006 12     # 估计 60–90 分钟，输出 JSON 到 
 
 两者用同一个公式，符号却相反。可能原因：二维层内速度上升（实测到 1.93 倍），三维层内速度下降。**验证方法**：把 `scripts/absorbing-layer.ts` 里的参考数据换成三维的（需要一次三维 DNS 的时间平均谱与通量，`scripts/speed-law.ts hit` 已经算过 64³ 强迫各向同性湍流，但那次运行的窗口落在耗散区，需要重跑并记录谱）。
 
-### 3. 把设计透过率做准，是否让预报更准？（约 15 分钟）
+### 3. ~~把设计透过率做准，是否让预报更准？~~（已回答：不会）
 
-`docs/absorbing-layer.md` 发现实际透过率是设计值的约 8 倍，但 `docs/turbulence.md` 的敏感性扫描显示加大 ln(1/R) 到 6 并没有一致改善误差。这两件事合起来说明 **R 不是它被假定的那个杠杆**。要查清：
+`docs/absorbing-layer.md` 的"设计反射率 R 是杠杆吗"一节已用数据回答：把 ln(1/R) 从 2 扫到 12，大尺度强迫与小尺度强迫的误差极小值都落在 3–6 之间，与出厂值 4 相差不超过 1%；推到 12（足以补偿实测的 8 倍吸收不足）反而恶化 5.6%–11.7%。结论是 **R 是稳定性参数，不是精度目标**。数据在 `results/sensitivity-attenuation.json`。
 
-```sh
-npm run benchmark -- sensitivity forced:2    # 已实现，输出各参数扰动对误差的影响
-```
-
-再补一组 ln(1/R) = 8、12 的点。若误差仍无改善，应当在文档里明确写"设计反射率 R 对预报精度不敏感，它的作用只是保证稳定性"，并考虑把 R 从设计参数里去掉。
+仍然开放的是：**为什么实测透过率是设计值的 8 倍**（层内级流速度上升到入口的 1.93 倍）。要解释它需要测层内的谱与通量随时间的演化，而不只是时间平均。
 
 ### 4. LES 的全局谱偏置约 15%（未解释）
 
@@ -69,6 +65,12 @@ npm run benchmark -- sensitivity forced:2    # 已实现，输出各参数扰动
 `docs/afsc-sweep.md`、`docs/threed-validation.md`、`docs/higher-dimensions.md`、`docs/subgrid-3d.md` 是**另一次会话**独立写的（另一套求解器 `src/lib/nd/`、`src/lib/threed/`，另一套脚本）。两组结果在能互相比较的地方一致（512² 谱斜率 −3.69 对 −3.71；32³ Taylor–Green 拟能峰值都是 4.19），交叉对照见 `docs/scale-space-transmission.md`。
 
 已知矛盾：`docs/threed-validation.md` 的结论部分仍写着二维 Taylor–Green 涡"含完整非线性项"，而 `docs/higher-dimensions.md` 已更正（该涡投影后非线性项为零）。**以更正为准。** 下一轮若整理文档，应当修掉这一句。
+
+## 文档生成脚本
+
+`docs/absorbing-layer.md` 由 `scripts/doc-absorbing-layer.py` 从 `results/absorbing-layer.json` 与 `results/sensitivity-attenuation.json` 生成，改数据后重跑即可，文中数字带断言校验。
+
+**其余文档的生成脚本已随沙箱重置丢失**（它们当时放在沙箱的临时目录，没有入库）。`docs/turbulence.md`、`docs/afsc.md`、`docs/certificates.md`、`docs/three-d-terrain.md`、`docs/scale-space-transmission.md` 现在只能手工编辑；它们的原始数据都还在 `results/` 与 `data/`，需要时可以重写生成脚本。这是上一轮的一个疏忽，别再犯：**任何生成文档的脚本都要入库。**
 
 ## 已知的坑（都踩过）
 
@@ -90,6 +92,7 @@ npm run benchmark -- sensitivity forced:2    # 已实现，输出各参数扰动
 | `data/dns/`、`data/3d/`、`data/4d/` | 直接数值模拟与参考解 |
 | `results/` | 所有研究的原始 JSON，文档里的每个数字都出自这里 |
 | `docs/` | 各研究的推导、结果、限制 |
+| `scripts/doc-absorbing-layer.py` | 由 `results/` 重新生成 `docs/absorbing-layer.md` |
 
 ## 写文档的约定（请沿用）
 

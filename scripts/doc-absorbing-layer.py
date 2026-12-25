@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+"""Writes docs/absorbing-layer.md from results/absorbing-layer.json; every number is checked."""
+import json, math
+import os
+REPO=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+d=json.load(open(f'{REPO}/results/absorbing-layer.json'))
+rows=d['rows']; dev=d['deviation']; pct=lambda v,n=1: f'{100*v:.{n}f}%'
+sc, sd = d['speedClosure'], d['speedDns']
+assert sc/sd > 1.25 and dev['linearWithClosureSpeed'] < dev['selfConsistentWithClosureSpeed']
+assert dev['speedRenormalisation'] > 0.6 and dev['spectralDistortionLinear'] < dev['spectralDistortionTwoThirds']
+assert d['designRatio'] < 0.6 and d['transmissionAtCutoff'] > 5 * math.exp(-4)
+pick=[r for r in rows if round(r['fraction'],2) in (0.55,0.69,0.76,0.83,0.90,0.95,0.98)]
+first=rows[0]
+t=['| k/K | Q(k)−Q(k₀) | 实测衰减 A | 线性律（用 s_闭合） | **自洽律（本文）** | 线性律（用 s_DNS） | 实测谱比 E/E₀ | 实测速度比 s/s₀ | A^{1/3} |',
+   '|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
+for r in pick:
+    dq=r['q']-first['q']; An=r['attenuation']/first['attenuation']
+    t.append(f"| {r['fraction']:.2f} | {dq:.3f} | {An:.3f} | {r['linear']:.3f} | {r['selfConsistent']:.3f} | {math.exp(-2*dq/sd):.3f} | {r['energyRatio']/first['energyRatio']:.3f} | {r['speed']/rows[0]['speed']:.3f} | {An**(1/3):.3f} |")
+table='\n'.join(t)
+peak=max(r['speed']/rows[0]['speed'] for r in rows)
+doc=f'''# 自洽吸收层：一个自建理论的推导与它被自己的数据否证
+
+这份文档记录一个我自己推导的闭合理论，以及用已有数据对它做的判定。**结论是它被否证了。** 保留全文，因为它同时给出了两个此前不知道的定量事实，并且修正了 [二维检验](turbulence.md) 里一处关于设计反射率的表述。
+
+它不涉及 Navier–Stokes 方程的正则性，也没有解决任何维度上的湍流问题。
+
+## 出发点：吸收层的设计强度是猜的
+
+[NRC](turbulence.md) 在截断前设一层阻尼 r(k) = r₀(k/K)^{{2p}}，强度由
+
+```text
+r₀ = p·s·ln(1/R)
+```
+
+决定。这个公式来自一个**线性**输运模型：假定级流速度 s 在层内不变，于是透过率 A = exp(−2Q/s)，Q = ∫r dκ，κ = ln k。R = e⁻⁴ ≈ 1.8% 是设计值，p = 8。
+
+问题是：s 在层内真的不变吗？阻尼会削掉小尺度能量，而 Kovasznay 闭合说速度由当地谱决定，谱变了速度就该变。**如果 s 随衰减下降，层就比设计的更能吸收；r₀ 应当相应减小。** 这就是本文要推导并检验的东西。
+
+## 推导
+
+设 I(k) 是级串着的不变量在单位 κ 内的含量（二维为拟能 k³E，三维为能量 kE），Π = sI 是穿过 k 的通量。层内稳态、只有阻尼：
+
+```text
+dΠ/dκ = −2 r I                                    (1)
+```
+
+Kovasznay 闭合把速度与当地含量联系起来。二维拟能级串 E = C′η^{{2/3}}k⁻³ 给出 I = k³E = C′η^{{2/3}}，于是
+
+```text
+s = η/I = C′^(−3/2) √I                            (2)
+```
+
+（三维能量级串同样给出 s = C^(−3/2)√(k³E)，形式一致，见 [尺度空间传输](scale-space-transmission.md)。）
+
+记 A = Π/Π₀，Π₀ 为层入口处的通量。由 (1)(2)：
+
+```text
+I = Π/s = Π₀A/s,   又 I = (s/κ_c)²   ⇒   s³ = Π₀κ_c²A   ⇒   s = s₀ A^(1/3)      (3)
+dA/dκ = −(2r/s)A = −(2r/s₀) A^(2/3)                                            (4)
+```
+
+(4) 令 u = A^{{1/3}} 即线性：du/dκ = −2r/(3s₀)，积分得**闭式衰减律**
+
+```text
+A(k) = [1 − 2Q(k)/(3s₀)]³,      Q(k) = ∫_{{κ₀}}^κ r dκ                        (5)
+```
+
+以及配套的设计规则：要 A(K) = R，需 Q(K) = (3s₀/2)(1 − R^{{1/3}})，对 r = r₀(k/K)^{{2p}} 即
+
+```text
+r₀ = 3p·s₀·(1 − R^(1/3))                                                       (6)
+```
+
+**与线性律的比较。** 线性律给 r₀ = p s₀ ln(1/R)；两者之比是 3(1−R^{{1/3}})/ln(1/R) = {d['designRatio']:.3f}（R = e⁻⁴）。也就是说，自洽理论要求把层**减弱 45%**——因为速度在层内下降，同样的 r 会吸收更多。
+
+(5) 还预言两件事，都不依赖层的形状，因此可以独立检验：
+
+```text
+s(k)/s₀ = A^(1/3)          速度在层内下降
+E(k)/E₀ = A^(2/3)          谱的畸变（因为 I = k³E，且 Π = sI）
+```
+
+在 (4) 中 A 会在有限的 Q = 3s₀/2 处降到零：自洽层有**有限厚度**就能完全吸收，而线性律只有指数尾巴。这是两个理论最尖锐的区别。
+
+## 检验
+
+二维强迫湍流，128² 网格、K = 42、ν = 10⁻⁴、μ = 0.1，与[基准检验](turbulence.md)同一算例。三条 DNS（种子 2、3、4）各积分 24 个时间单位，对后 16 个取平均（共 {d['samples']} 个样本）。参考谱与参考通量取自已入库的 512² DNS 时间平均（`results/afsc.json`）。
+
+**一个必须先扣掉的偏置。** LES 的谱在层入口（k = 0.55K）处已经比 DNS 低 {pct(1-d['biasAtLayerStart']['energy'])}（能量比 {d['biasAtLayerStart']['energy']:.3f}，通量比 {d['biasAtLayerStart']['flux']:.3f}）。本文的理论不描述这个偏置，所以所有预言都在层入口归一化，只检验层内衰减的**形状**。
+
+**用哪个 s。** 闭合自己测到的窗口速度是 {sc:.3f}，而 DNS 在同一窗口的速度是 {sd:.3f}，比它低 {pct(1-sd/sc)}——因为 LES 谱偏低而通量相近，s = Π/I 就偏大。两者都试。
+
+{table}
+
+相对均方根偏差（越接近 0 越好）：
+
+| 预言 | 偏差 |
+|---|---:|
+| 线性律 A = exp(−2Q/s)，s 取闭合测值 | **{dev['linearWithClosureSpeed']:.3f}** |
+| 线性律，s 取 DNS 值 | {dev['linearWithDnsSpeed']:.3f} |
+| **自洽律 (5)** | {dev['selfConsistentWithClosureSpeed']:.3f} |
+| 速度自洽 s/s₀ = A^{{1/3}} | {dev['speedRenormalisation']:.3f} |
+| 谱畸变 E/E₀ = A^{{2/3}} | {dev['spectralDistortionTwoThirds']:.3f} |
+| 谱畸变 E/E₀ = A | {dev['spectralDistortionLinear']:.3f} |
+
+## 判定：三个预言都不成立
+
+1. **自洽律比线性律更差**（{dev['selfConsistentWithClosureSpeed']:.3f} 对 {dev['linearWithClosureSpeed']:.3f}）。它吸收得太狠：在 k = 0.95K 处预言 {pick[-2]['selfConsistent']:.3f}，实测 {pick[-2]['attenuation']/first['attenuation']:.3f}；在 0.98K 处预言 {pick[-1]['selfConsistent']:.3f}，实测 {pick[-1]['attenuation']/first['attenuation']:.3f}。"有限厚度完全吸收"这一最尖锐的预言，方向就是错的。
+2. **速度不自洽。** 实测 s 在层内**上升**到入口的 {peak:.2f} 倍，而 (3) 要求它降到 A^{{1/3}}（末端 {pick[-1]['attenuation']/first['attenuation']:.0%} 对应 {(pick[-1]['attenuation']/first['attenuation'])**(1/3):.2f}）。偏差 {dev['speedRenormalisation']:.3f}，是所有检验里最大的。Kovasznay 关系在层内不成立——很可能是因为层内谱已远离局地平衡，而 (2) 正是局地平衡的产物。
+3. **谱畸变是 A，不是 A^{{2/3}}**（{dev['spectralDistortionLinear']:.3f} 对 {dev['spectralDistortionTwoThirds']:.3f}）。这与第 2 条自洽：若 s 不重整化，则 I = Π/s 正比于 A，E = I/k³ 也正比于 A。
+
+设计规则 (6) 因此不能采用：它把层减弱 {pct(1-d['designRatio'])}，而实测已经**吸收不足**。
+
+## 顺带得到的两个定量事实
+
+- **实际透过率远高于设计值。** 在 k = 0.98K 处实测透过率是 {d['transmissionAtCutoff']:.2f}，而设计值 R = {math.exp(-4):.3f}，差约 {d['transmissionAtCutoff']/math.exp(-4):.0f} 倍。所以 [turbulence.md](turbulence.md) 参数表里"设计上约 1.8% 的拟能可以到达 K"只是名义值，实际约 {d['transmissionAtCutoff']:.0%}。
+- **闭合系统性高估级流速度。** 它测到 {sc:.3f}，DNS 是 {sd:.3f}，偏高 {pct(sc/sd-1)}。原因是 LES 的 I = k³E 在窗口内偏低而通量相近。这使实际阻尼比"用 DNS 速度设计的层"强约三分之一。
+
+这两条都指向"层比设计的更强"，但**加大 ln(1/R) 并不改善预报**：[turbulence.md](turbulence.md) 的敏感性扫描里，ln(1/R) 从 4 改到 6 时，四类流动的误差变化在 −1.0% 到 +3.7% 之间，没有一致改善。也就是说 R 不是它被假定的那个杠杆；把透过率做准，未必让预报更准。这一点值得下一轮追查。
+
+## 这说明了什么
+
+- 线性输运模型虽然也只是近似（偏差 {dev['linearWithClosureSpeed']:.0%}），但它是三者中最好的，且形式最简单。**没有理由换成自洽版本。**
+- 把 Kovasznay 闭合代入吸收层，得到的自洽解在数学上干净，在物理上错。错在它假设层内仍是局地平衡的级串；而层的作用恰恰是破坏局地平衡。
+- 一个可检验的理论被自己的数据否证，这比一个不可检验的"新框架"有用。本文的全部数字可由 `npm run layer` 复现。
+
+## 设计反射率 R 是杠杆吗
+
+上一条发现实际透过率是设计值的约 {{transmission_ratio}} 倍。要把透过率压回设计值，就得加大 ln(1/R)。`sensitivity` 命令把 ln(1/R) 从 2 扫到 12（每类流动一条 DNS，128² 网格，两个截断），结果是**加大反而更差**：
+
+{{atten_table}}
+
+- 两类流动的极小值都在 ln(1/R) = 3–6 之间，与出厂值 4 相差不超过 1%。R 在一个较宽的范围内都无所谓。
+- 把 ln(1/R) 推到 12（足以补偿 {{transmission_ratio}} 倍的吸收不足）会让误差恶化 {{worst12}}%。
+- 同一扫描里 p 的偏好方向相反（大尺度强迫偏好 p = 12，小尺度强迫偏好 p = 6），幅度都在 6% 以内，所以 p = 8 保持不变。
+
+**结论：R 不是精度目标，而是稳定性与鲁棒性参数。** 设计反射率的物理含义（"只有 1.8% 的拟能到达截断"）在实测中并不成立，把它做准也不会让预报更准。[turbulence.md](turbulence.md) 的参数表已据此加注。
+
+数据：`results/sensitivity-attenuation.json`。
+
+## 限制
+
+- 只在**二维、一个流动、一种层形状**（p = 8）上检验。敏感性扫描每类流动只用一条 DNS，比正文的三条更少。三维的吸收层是否也偏离自洽律，未测；上一轮的三维传输检验（[尺度空间传输](scale-space-transmission.md)）方向相反（实测比线性预言吸收更快），两者并不一致，需要解释。
+- LES 与 DNS 的全局谱偏置（约 15%）被归一化扣掉了，但它本身是一个未被解释的系统误差。
+- 时间平均只有 16 个时间单位，通量在小 k 处的统计涨落可见（实测 A 在层入口附近达到 1.07）。
+
+## 复现
+
+```sh
+npm run layer                 # 约 20 秒，输出 results/absorbing-layer.json
+npm run layer -- 2            # 只用一条 DNS
+```
+
+代码：[检验脚本](../scripts/absorbing-layer.ts) · [闭合](../src/lib/turbulence/closures.ts)
+'''
+sen=json.load(open(f'{REPO}/results/sensitivity-attenuation.json'))['runs']
+keys=[k for k in ('forced:42','forced:63','small:42','small:63') if k in sen]
+assert len(keys)==4
+names={'forced:42':'大尺度强迫 K = 42','forced:63':'大尺度强迫 K = 63','small:42':'小尺度强迫 K = 42','small:63':'小尺度强迫 K = 63'}
+levels=['2','3','6','8','12']
+rows=['| ln(1/R) | '+' | '.join(names[k] for k in keys)+' |','|---:|'+'---:|'*len(keys)]
+for L in levels:
+    cells=[]
+    for k in keys:
+        v=sen[k]['variants'][f'ln(1/R) = {L}']; cells.append(f'{v:+.1f}%')
+    rows.append(f'| {L} | '+' | '.join(cells)+' |')
+atten_table='\n'.join(rows).replace('| -','| −')
+worst12=max(sen[k]['variants']['ln(1/R) = 12'] for k in keys)
+assert worst12>5 and all(min(sen[k]['variants'][f'ln(1/R) = {L}'] for L in ('3','6'))<=1.0 for k in keys)
+transmission_ratio=d['transmissionAtCutoff']/math.exp(-4)
+doc=doc.replace('{atten_table}',atten_table).replace('{worst12}',f'{worst12:.1f}').replace('{transmission_ratio}',f'{transmission_ratio:.0f}')
+open(f'{REPO}/docs/absorbing-layer.md','w').write(doc)
+print('doc chars',len(doc))

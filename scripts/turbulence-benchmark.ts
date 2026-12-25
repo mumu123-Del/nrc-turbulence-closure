@@ -294,8 +294,11 @@ function sensitivity(plans: Plan[]) {
   const variants: [string, Partial<NrcDesign>][] = [
     ['p = 6', { order: 6 }],
     ['p = 12', { order: 12 }],
+    ['ln(1/R) = 2', { attenuation: 2 }],
     ['ln(1/R) = 3', { attenuation: 3 }],
     ['ln(1/R) = 6', { attenuation: 6 }],
+    ['ln(1/R) = 8', { attenuation: 8 }],
+    ['ln(1/R) = 12', { attenuation: 12 }],
     ['window 0.45-0.65', { window: [0.45, 0.65] }],
     ['window 0.60-0.80', { window: [0.6, 0.8] }],
     ['memory 1', { memory: 1 }],
