@@ -27,6 +27,9 @@ for p in (1, 2, 4, 8):
         p, *(f'{x**(2*p):.3f}' for x in (0.5, 0.75, 0.9))))
 ratios = '\n'.join(ratios)
 d64 = load(64)
+if d64:
+    b64 = {r['p']: r for r in d64['results'] if r['mode'] == 'fixedCutoff'}
+    assert b64[1]['spectrum'][5] < 1e-3 and b64[2]['slope'] < -2 and -1.2 < b64[4]['slope'] < -0.8 and b64[8]['pileUp'] > 0.3
 section64 = ''
 if d64:
     rows64 = '\n'.join(row(r) for r in d64['results'])
@@ -67,12 +70,13 @@ doc = f'''# 把吸收层的形状与总抽取强度分开：一个对照实验
 
 ## 限制
 
-只有一次实现、一种强迫、32³（以及可能的 64³ 重复）。谱斜率的拟合区间只有 3 个壳层，且靠近强迫，不能当作惯性区斜率；补偿谱中的 Π 是同一运行的平均通量。
+每个分辨率各一次实现、一种强迫。32³ 的斜率拟合区间只有 3 个壳层，64³ 为 k = 3–10，仍靠近强迫，不能当作惯性区斜率；补偿谱中的 Π 是同一运行的平均通量。两个分辨率在定性上一致。
 
 ## 复现
 
 ```sh
 npm run order-control -- 32 40     # 约 3 分钟
+npm run order-control -- 64 36     # 约 40 分钟（5 个变体顺序运行）
 python3 scripts/doc-order-control.py
 ```
 
