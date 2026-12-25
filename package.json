@@ -2,7 +2,7 @@
   "name": "nrc-turbulence-closure",
   "version": "0.1.0",
   "scripts": {
-    "test": "node --import tsx scripts/turbulence-regression.ts && node --import tsx scripts/three-d.ts verify && node --import tsx scripts/higher-d.ts verify && node --import tsx scripts/basis-solver.ts verify && node --import tsx scripts/certify.ts verify",
+    "test": "node --import tsx scripts/turbulence-regression.ts && node --import tsx scripts/three-d.ts verify && node --import tsx scripts/higher-d.ts verify && node --import tsx scripts/basis-solver.ts verify && node --import tsx scripts/certify.ts verify && node --import tsx scripts/oracle-recheck-regression.ts",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
@@ -39,7 +39,8 @@
     "doc:layer-scan": "python3 scripts/doc-layer-scan.py",
     "template-test": "node --import tsx scripts/template-test.ts",
     "doc:template": "python3 scripts/doc-template.py",
-    "template-cap": "node --import tsx scripts/template-cap.ts"
+    "template-cap": "node --import tsx scripts/template-cap.ts",
+    "doc:oracle-recheck": "python3 scripts/doc-oracle-recheck.py"
   },
   "description": "无反射级串闭合（NRC）：二维湍流的免调参次网格闭合",
   "engines": {

@@ -15,6 +15,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { Solver3, moments3, spectrum3, vec3, type Vec3 } from '../src/lib/turbulence/solver3';
 import { closure3 } from '../src/lib/turbulence/closures3';
 import { OracleDrain3 } from '../src/lib/turbulence/oracle';
+import { OracleExact3, OracleRate3 } from '../src/lib/turbulence/oracleStable';
 import { modes3, prefix3 } from '../src/lib/turbulence/spectral3';
 import { seededRandom } from '../src/lib/turbulence/solver';
 
@@ -155,13 +156,18 @@ function les(id: string, n: number, specs: string[]) {
   const near = prefix3(modes, 0.75 * K);
   for (const spec of specs) {
     let closure: ReturnType<typeof closure3> = spec.startsWith('oracle') ? null : closure3(spec, K, n);
-    if (spec === 'oracle' || spec === 'oracle-backscatter') {
+    if (spec.startsWith('oracle')) {
       const truth = JSON.parse(readFileSync(`results/subgrid/${id}.json`, 'utf8')) as {
-        rows: { time: number; cuts: { K: number; loss: number[] }[] }[];
+        rows: { time: number; cuts: { K: number; loss: number[]; weight: number[] }[] }[];
       };
       const times = truth.rows.map((r) => r.time);
-      const loss = truth.rows.map((r) => r.cuts.find((c) => c.K === K)!.loss);
-      closure = new OracleDrain3(modes, times, loss, spec === 'oracle-backscatter');
+      const cut = (r: { cuts: { K: number; loss: number[]; weight: number[] }[] }) => r.cuts.find((c) => c.K === K)!;
+      const loss = truth.rows.map((r) => cut(r).loss);
+      const weight = truth.rows.map((r) => cut(r).weight);
+      closure = spec === 'oracle-exact' ? new OracleExact3(modes, times, loss)
+        : spec === 'oracle-rate' ? new OracleRate3(modes, times, loss, weight, true)
+        : spec === 'oracle-rate-raw' ? new OracleRate3(modes, times, loss, weight, false)
+        : new OracleDrain3(modes, times, loss, spec === 'oracle-backscatter');
     }
     const solver = new Solver3({ n, K, flow: { viscosity }, closure });
     solver.setState(frame(0));
@@ -189,7 +195,8 @@ function les(id: string, n: number, specs: string[]) {
         resolvedEnergy: total(model),
       });
     }
-    console.log(JSON.stringify({ case: id, n, K, closure: spec, finite: solver.isFinite(), seconds: (performance.now() - began) / 1000, rows }));
+    const diagnostics = (closure as { diagnostics?: unknown } | null)?.diagnostics ?? null;
+    console.log(JSON.stringify({ case: id, n, K, closure: spec, finite: solver.isFinite(), seconds: (performance.now() - began) / 1000, diagnostics, rows }));
   }
 }
 
