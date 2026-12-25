@@ -2,7 +2,7 @@
   "name": "nrc-turbulence-closure",
   "version": "0.1.0",
   "scripts": {
-    "test": "node --import tsx scripts/turbulence-regression.ts && node --import tsx scripts/three-d.ts verify && node --import tsx scripts/higher-d.ts verify",
+    "test": "node --import tsx scripts/turbulence-regression.ts && node --import tsx scripts/three-d.ts verify && node --import tsx scripts/higher-d.ts verify && node --import tsx scripts/basis-solver.ts verify",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
@@ -19,7 +19,8 @@
     "cross-check": "node --import tsx scripts/cross-check.ts",
     "subgrid-3d": "node --import tsx scripts/subgrid-3d.ts",
     "edqnm": "node --import tsx scripts/edqnm-3d.ts",
-    "kovasznay": "node --import tsx scripts/kovasznay-3d.ts"
+    "kovasznay": "node --import tsx scripts/kovasznay-3d.ts",
+    "osb": "node --import tsx scripts/basis-solver.ts"
   },
   "description": "无反射级串闭合（NRC）：二维湍流的免调参次网格闭合",
   "engines": {
