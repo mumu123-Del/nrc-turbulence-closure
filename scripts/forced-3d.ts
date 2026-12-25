@@ -4,20 +4,21 @@
 // run can be stopped at any moment and continued from the repository. A state saved on a coarser
 // grid loads exactly into a finer one, because a smaller truncation is a prefix of the mode list.
 //
-// Usage: node --import tsx scripts/forced-3d.ts <n> <viscosity> <until> <out> [from] [average-after]
+// Usage: node --import tsx scripts/forced-3d.ts <n> <viscosity> <until> <out> [from] [average-after] [les]
 //   <out>            directory for state.bin and stats.json; resumes from it if it exists
 //   [from]           directory whose state.bin starts the run when <out> is empty ("-" for none)
 //   [average-after]  samples before this model time are not averaged (default 0)
+//   [les]            "les" or "les:<p>" adds CascadeClosure3 with layer (k/K)^2p, p = 8 if omitted
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { seededRandom } from '../src/lib/turbulence/solver';
-import { Solver3, moments3 } from '../src/lib/turbulence/solver3';
-import { prefix3 } from '../src/lib/turbulence/spectral3';
+import { CascadeClosure3, Solver3, moments3 } from '../src/lib/turbulence/solver3';
+import { modes3, prefix3 } from '../src/lib/turbulence/spectral3';
 
-const [nArg, nuArg, untilArg, out, from = '-', afterArg = '0'] = process.argv.slice(2);
+const [nArg, nuArg, untilArg, out, from = '-', afterArg = '0', model = 'dns'] = process.argv.slice(2);
 if (!out) throw new Error('usage: forced-3d.ts <n> <viscosity> <until> <out> [from] [average-after]');
 const [n, viscosity, until, after] = [Number(nArg), Number(nuArg), Number(untilArg), Number(afterArg)];
 const K = Math.floor(n / 3);
-const solver = new Solver3({ n, K, flow: { viscosity } });
+const solver = new Solver3({ n, K, flow: { viscosity }, closure: model.startsWith('les') ? new CascadeClosure3(modes3(K), model.includes(':') ? { order: Number(model.split(':')[1]) } : {}) : null });
 const { modes } = solver;
 const low = prefix3(modes, 2.5);
 const shells = K + 1;
