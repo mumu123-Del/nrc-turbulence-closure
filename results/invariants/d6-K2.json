@@ -1,0 +1,2 @@
+d=6 K=2 modes=484 pairs=242 triads=62196 samples=250 kernelDim=1 basisIsConstant=true independentVerification=3/3 enstrophyProduction=660488
+  timing: structure 150.66s rows 10995.6s kernel 43851.3s

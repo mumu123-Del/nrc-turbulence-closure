@@ -31,6 +31,7 @@
 - **[自洽吸收层：一个自建理论及其否证](docs/absorbing-layer.md)**：把 Kovasznay 闭合与吸收层的稳态输运方程联立自洽求解，得到闭式衰减律 A = (1 − 2Q/3s₀)³ 和配套设计规则。三个预言全部被自己的数据否证（偏差 0.327 对线性律的 0.189；速度自洽偏差 0.745）。顺带测出实际透过率是设计值的约 8 倍，闭合系统性高估级流速度 32%。
 - **[三维强迫湍流中的速度定律（未能判定）](docs/kovasznay-3d.md)**：在 64³ 的强迫湍流中测 Λ = κ。没有惯性区，Λ 在 0.2–0.4 之间，低于 0.5；它只是一个未决的迹象。128³ 没有完成。
 - **[维度无关的正交无散谱基（O-SB）](docs/osb.md)**：用 Householder 反射为每个波矢构造 `k⊥` 的标准正交基，把每个模式从 `d` 个分量约化为 `d−1` 个坐标。在 `d = 2…6` 验证了基的正交性、无散性、投影幂等性和能量收支；约化求解器与笛卡儿求解器在 `10⁻¹⁵` 内一致。高维算例只验证数值求解，不证明正则性。
+- **[模态二次不变量格](docs/invariants.md)**：本仓库自己的结果。用 BigInt 精确线性代数确定截断系统的逐模态二次不变量空间：**d = 2 恰好二维**（能量 + 拟能），**d = 3…6 恰好一维**（只有能量）。这解释了二维正则性论证为何无法推广——它需要的第二个不变量在高维以线性代数方式不存在。每个结果都在未参与采样的独立场上精确验证。
 - **[精确算术证书：Galerkin 截断的高维 Navier–Stokes 方程与维度提升](docs/certificates.md)**：新写的 BigInt 精确证书工具（无舍入）。d = 2–6 的能量产生率精确为 0；H¹ 范数只在 d = 2 守恒；螺旋度只在 d = 3 守恒。低维解可逐字提升为高维解（数值核对到 10⁻¹⁶），故高维问题至少和低维一样难。**没有证明任何维度的正则性。**
 - **[三维：壁面与地形上的验证](docs/three-d-terrain.md)**：新写的三维求解器用体积惩罚法处理壁面和山丘。能量恒等式在舍入误差内成立；边界一阶收敛；Taylor–Green 涡 128³ 的耗散峰值与文献相差 3%。自适应闭合既没有过度耗散也没有让能量堆积，但只在部分算例里降低了流场的误差，也不比调好的固定超黏性更准。三维的证据比二维弱。
 
@@ -101,6 +102,7 @@ model.advance(1);
 | `scripts/subgrid-report.py` | 由 `results/subgrid/` 生成 `docs/subgrid-3d.md` 的表格 |
 | `scripts/speed-law.ts`、`scripts/transmission.ts` | 速度定律与吸收层传输公式的检验 |
 | `scripts/basis-solver.ts`、`scripts/osb-report.py` | O-SB 验证、高维算例与报告 |
+| `scripts/invariants.ts` | 不变量空间的精确计算 |
 | `scripts/certify.ts` | 精确整数证书、维度提升核对、五维/六维运行 |
 | `scripts/absorbing-layer.ts` | 自洽吸收层的三预言检验 |
 | `docs/turbulence.md` | 二维 NRC：推导、检验结果、限制与复现步骤 |
@@ -111,6 +113,7 @@ model.advance(1);
 | `docs/scale-space-transmission.md` | 速度定律、传输公式与四维：检验与否定结果 |
 | `docs/kovasznay-3d.md` | 三维强迫湍流中的速度定律：未能判定的检验 |
 | `docs/certificates.md` | 精确算术证书与维度提升 |
+| `docs/invariants.md` | 模态二次不变量格的精确确定 |
 | `docs/absorbing-layer.md` | 自洽吸收层：推导、检验与否证 |
 | `docs/HANDOFF.md` | 交接说明：待办、命令、耗时估算与已知的坑 |
 | `docs/osb.md` | 维度无关的正交无散谱基与约化坐标求解器 |

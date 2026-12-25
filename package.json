@@ -21,8 +21,9 @@
     "edqnm": "node --import tsx scripts/edqnm-3d.ts",
     "kovasznay": "node --import tsx scripts/kovasznay-3d.ts",
     "certify": "node --import tsx scripts/certify.ts",
-    "layer": "node --import tsx scripts/absorbing-layer.ts",
-    "osb": "node --import tsx scripts/basis-solver.ts"
+    "osb": "node --import tsx scripts/basis-solver.ts",
+    "invariants": "node --import tsx scripts/invariants.ts",
+    "layer": "node --import tsx scripts/absorbing-layer.ts"
   },
   "description": "无反射级串闭合（NRC）：二维湍流的免调参次网格闭合",
   "engines": {

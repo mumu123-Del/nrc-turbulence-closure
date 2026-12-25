@@ -7,6 +7,7 @@ import { compare, horizon } from '../src/lib/turbulence/experiments';
 import { VorticitySolver, forcingField, randomVorticity, seededRandom, type FlowConfig } from '../src/lib/turbulence/solver';
 import { SpectralGrid, exchange, invariants, modeTable, prefixCount } from '../src/lib/turbulence/spectral';
 import { Solver3D, gridCoordinate, gridIndex, taylorGreen2D } from '../src/lib/threed/solver';
+import { invariantSpace } from '../src/lib/turbulence/invariants';
 import { NavierStokesND } from '../src/lib/nd/solver';
 
 const inviscid: FlowConfig = { viscosity: 0, drag: 0, beta: 0, forcing: null };
@@ -425,6 +426,18 @@ assert.equal(horizon([1, 0.95, 0.93], 0.5, 0.9), 1);
 }
 
 {
+  // The mode-wise quadratic invariants of the Galerkin truncation: two in d = 2, one in d ≥ 3.
+  // Small cases only; the full sweep is scripts/invariants.ts.
+  const two = invariantSpace(2, 3, 20);
+  assert.equal(two.dimension, 2, `d = 2 invariant dimension ${two.dimension}`);
+  assert.equal(two.enstrophyProduction, 0n, 'enstrophy must be invariant in d = 2');
+  const three = invariantSpace(3, 2, 20);
+  assert.equal(three.dimension, 1, `d = 3 invariant dimension ${three.dimension}`);
+  assert.equal(three.onlyEnergy, true, 'the d = 3 invariant must be the energy');
+  assert.notEqual(three.enstrophyProduction, 0n, 'enstrophy cannot be invariant in d = 3');
+  assert.equal(three.verified, 3, 'independent verification');
+  // d = 4, 5, 6 need more samples than pairs and are too slow for a regression test;
+  // they are covered by results/invariants/ and scripts/invariants.ts.
   // The closed forms of the absorbing layer: both must solve the transport ODE they were derived
   // from, dA/dkappa = -(2 r/s0) A^q, with q = 1 for the linear model and q = 2/3 for the
   // self-consistent one. This checks the algebra of docs/absorbing-layer.md, not the physics.

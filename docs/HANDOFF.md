@@ -63,6 +63,8 @@ npm run kovasznay -- 128 0.006 12     # 估计 60–90 分钟，输出 JSON 到 
 
 `docs/afsc-sweep.md`、`docs/threed-validation.md`、`docs/higher-dimensions.md`、`docs/subgrid-3d.md` 是**另一次会话**独立写的（另一套求解器 `src/lib/nd/`、`src/lib/threed/`，另一套脚本）。两组结果在能互相比较的地方一致（512² 谱斜率 −3.69 对 −3.71；32³ Taylor–Green 拟能峰值都是 4.19），交叉对照见 `docs/scale-space-transmission.md`。
 
+对方最近还加了"不变量格"工作（`src/lib/turbulence/invariants.ts`、`scripts/invariants.ts`、`results/invariants/`），精确判定 Galerkin 截断在 d = 2–6 下逐模态的二次不变量，与 `docs/certificates.md` 互补。接手前先读它的文档，避免重复。
+
 已知矛盾：`docs/threed-validation.md` 的结论部分仍写着二维 Taylor–Green 涡"含完整非线性项"，而 `docs/higher-dimensions.md` 已更正（该涡投影后非线性项为零）。**以更正为准。** 下一轮若整理文档，应当修掉这一句。
 
 ## 文档生成脚本
