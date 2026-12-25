@@ -16,7 +16,8 @@
     "transmission": "node --import tsx scripts/transmission.ts",
     "sweep": "node --import tsx scripts/afsc-sweep.ts",
     "threed-check": "node --import tsx scripts/threed-validation.ts",
-    "cross-check": "node --import tsx scripts/cross-check.ts"
+    "cross-check": "node --import tsx scripts/cross-check.ts",
+    "kovasznay": "node --import tsx scripts/kovasznay-3d.ts"
   },
   "description": "无反射级串闭合（NRC）：二维湍流的免调参次网格闭合",
   "engines": {
