@@ -14,6 +14,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { Solver3, moments3, spectrum3, vec3, type Vec3 } from '../src/lib/turbulence/solver3';
 import { closure3 } from '../src/lib/turbulence/closures3';
+import { OracleDrain3 } from '../src/lib/turbulence/oracle';
 import { modes3, prefix3 } from '../src/lib/turbulence/spectral3';
 import { seededRandom } from '../src/lib/turbulence/solver';
 
@@ -153,7 +154,16 @@ function les(id: string, n: number, specs: string[]) {
   const frame = (f: number) => [0, 1, 2].map((c) => Float64Array.from(record.subarray((f * 3 + c) * width, (f * 3 + c) * width + 2 * modes.count))) as Vec3;
   const near = prefix3(modes, 0.75 * K);
   for (const spec of specs) {
-    const solver = new Solver3({ n, K, flow: { viscosity }, closure: closure3(spec, K, n) });
+    let closure: ReturnType<typeof closure3> = spec.startsWith('oracle') ? null : closure3(spec, K, n);
+    if (spec === 'oracle' || spec === 'oracle-backscatter') {
+      const truth = JSON.parse(readFileSync(`results/subgrid/${id}.json`, 'utf8')) as {
+        rows: { time: number; cuts: { K: number; loss: number[] }[] }[];
+      };
+      const times = truth.rows.map((r) => r.time);
+      const loss = truth.rows.map((r) => r.cuts.find((c) => c.K === K)!.loss);
+      closure = new OracleDrain3(modes, times, loss, spec === 'oracle-backscatter');
+    }
+    const solver = new Solver3({ n, K, flow: { viscosity }, closure });
     solver.setState(frame(0));
     const rows: object[] = [];
     const began = performance.now();

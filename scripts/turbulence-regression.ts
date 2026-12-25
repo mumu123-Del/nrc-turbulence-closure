@@ -7,6 +7,7 @@ import { DualBalanceClosure, JansenHeldClosure, NRC_DESIGN, NonReflectingClosure
 import { compare, horizon } from '../src/lib/turbulence/experiments';
 import { VorticitySolver, forcingField, randomVorticity, seededRandom, type FlowConfig } from '../src/lib/turbulence/solver';
 import { CascadeClosure3, Solver3 } from '../src/lib/turbulence/solver3';
+import { OracleDrain3 } from '../src/lib/turbulence/oracle';
 import { modes3, prefix3 } from '../src/lib/turbulence/spectral3';
 import { SpectralGrid, exchange, invariants, modeTable, prefixCount } from '../src/lib/turbulence/spectral';
 import { Solver3D, gridCoordinate, gridIndex, taylorGreen2D } from '../src/lib/threed/solver';
@@ -558,6 +559,37 @@ assert.equal(horizon([1, 0.95, 0.93], 0.5, 0.9), 1);
   let worst = 0;
   for (let m = 0; m < a.length; m++) if (a[m] > 0) worst = Math.max(worst, Math.abs(b[m] / a[m] - 0.25));
   assert.ok(worst < 1e-12, `gain does not scale the profile uniformly: ${worst}`);
+}
+
+{
+  // The oracle drain must extract exactly the prescribed loss in every shell.
+  const n = 16;
+  const K = 5;
+  const modes = modes3(K);
+  const target = Array.from({ length: K + 1 }, (_, k) => (k === 0 ? 0 : 0.01 * k));
+  const closure = new OracleDrain3(modes, [0, 1], [target, target]);
+  const solver = new Solver3({ n, K, flow: { viscosity: 0.01 }, closure });
+  const random = seededRandom(3);
+  for (let m = 1; m < modes.count; m++) {
+    for (const u of solver.state) {
+      u[2 * m] = random() - 0.5;
+      u[2 * m + 1] = random() - 0.5;
+    }
+  }
+  solver.project(solver.state);
+  solver.measure();
+  closure.prepare(solver, 0.01);
+  const rate = closure.damping();
+  const got = new Float64Array(K + 1);
+  for (let m = 0; m < modes.count; m++) {
+    const shell = Math.ceil(Math.sqrt(modes.k2[m]) - 1e-9);
+    let energy = 0;
+    for (const u of solver.state) energy += u[2 * m] ** 2 + u[2 * m + 1] ** 2;
+    got[shell] += 2 * rate[m] * energy;
+  }
+  for (let k = 1; k <= K; k++) {
+    assert.ok(Math.abs(got[k] - target[k]) < 1e-12, `oracle shell ${k}: ${got[k]} vs ${target[k]}`);
+  }
 }
 
 console.log('turbulence regression passed');

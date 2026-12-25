@@ -28,6 +28,8 @@ cd nrc-turbulence-closure && npm ci && npm test
 
 **本轮新增（形状—强度对照，32³ 与 64³ 已完成）**：`docs/order-control.md`、`scripts/order-control.ts`、`scripts/doc-order-control.py`、`src/lib/turbulence/orderControl.ts`，数据 `results/order-control-n{32,64}.json`。固定截断处阻尼率 r(K) 后，p 仍决定阻尼向低波数延伸的宽度：p=1 抹掉可分辨段，p=2 谱过陡（64³ 斜率 −2.45），p=4 较平衡，p=8 保留顶端堆积。不存在“只改形状”的中立归一化；下一步若继续，应把顶端强度 r(K) 与宽度/曲率作为两个独立参数扫描，而不是只扫 p。
 
+**判决性实验（本轮完成，最重要）**：`docs/oracle-drain.md`、`src/lib/turbulence/oracle.ts`、`scripts/doc-oracle.py`，数据 `results/oracle/`。让抽取在每壳层每时刻精确等于 DNS 实测次网格损失后，预报在 **12/12** 个算例上仍比默认 NRC 差（有时不如不加闭合）。**结论：匹配能量收支（分布+总量）不足以改善预报。** 因此不要再把"对上真实损失剖面/总量"当作优化目标；下一步应转向能复现动量与相位作用的模型（张量结构、随机相位），并直接以预报误差为目标。64³ `tgv` 上 oracle 能谱更准而流场更差，是这条结论的直接旁证。
+
 **三旋钮扫描（本轮完成）**：`docs/layer-scan.md`、`src/lib/turbulence/layer2.ts`、`scripts/layer-scan.ts`、`scripts/doc-layer-scan.py`，数据 `results/layer-scan-n32.json` 与 `results/layer-scan-heldout/`。两条结论：(1) 在钉住低模态能量的强迫下，总耗散由输入决定，闭合参数只改变耗散位置（耗散变化 35%，堆积变化 105 倍）；(2) 用"低堆积+保可分辨能量+宽平台"筛出的层在 12 个独立地形检验上全部更差，**该筛选标准不可迁移**。下一步若继续，应同时匹配阻尼的径向分布**和**总量（见 `docs/radial-mismatch.md`），并直接以预报误差为目标，而不是用统计态代理指标。
 
 **下一步建议（本轮新增）**
