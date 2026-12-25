@@ -332,7 +332,7 @@ energy inequality. -/
 theorem galerkin_exists (hν : 0 ≤ ν) (a0 : K → V) (F0 : Field S a0) :
     ∃ u : ℝ → E S, (∀ p ∈ S, ext S (u 0) p = a0 p) ∧
       (∀ t, 0 ≤ t → HasDerivWithinAt u (Fv S ν (u t)) (Ici t) t) ∧
-      (∀ t, 0 ≤ t → Field S (ext S (u t))) := by
+      (∀ t, 0 ≤ t → Field S (ext S (u t))) ∧ ContinuousOn u (Ici 0) := by
   set x0 : E S := fun p => a0 p with hx0
   set R : ℝ := Real.sqrt (energy S x0) + 1 with hRdef
   have hR : 0 < R := by positivity
@@ -528,7 +528,7 @@ theorem galerkin_exists (hν : 0 ≤ ν) (a0 : K → V) (F0 : Field S a0) :
       (fun s hs => hder s hs.1) (by rw [u0]) continuousOn_const
       (fun _ _ => hasDerivWithinAt_const _ _ _) (fun s hs => neg s hs.1)
     exact this ⟨ht, le_rfl⟩
-  refine ⟨u, fun p hp => ?_, fun t ht => ?_, field⟩
+  refine ⟨u, fun p hp => ?_, fun t ht => ?_, field, ucont⟩
   · rw [u0, ext_mem S _ hp]
   have hn : ‖u t‖ ≤ R := by
     have h0 : 0 ≤ energy S x0 := sum_nonneg fun _ _ => sq_nonneg _
