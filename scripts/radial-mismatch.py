@@ -40,7 +40,20 @@ for case, start in WINDOWS.items():
             if total_drain <= 0:
                 continue
             shells = [k for k in range(1, K + 1) if real[k] > 0.02 * total_real / K]
+            # The same shares with every shell weighted by k^2, i.e. in enstrophy rather than
+            # energy. Within a shell k^2 is nearly constant, so this is exact to that approximation.
+            # It lets two and three dimensions be compared on the same invariant.
+            w2 = [k * k for k in range(K + 1)]
+            real_z = [a * b for a, b in zip(real, w2)]
+            drain_z = [a * b for a, b in zip(drain, w2)]
+            total_real_z = sum(real_z)
+            total_drain_z = sum(drain_z)
             out.append({
+                'ratioEnstrophy': total_drain_z / total_real_z,
+                'realBelowLayerEnstrophy': sum(real_z[1:layer + 1]) / total_real_z,
+                'drainBelowLayerEnstrophy': sum(drain_z[1:layer + 1]) / total_drain_z,
+                'realTopEnstrophy': sum(real_z[K - 2:]) / total_real_z,
+                'drainTopEnstrophy': sum(drain_z[K - 2:]) / total_drain_z,
                 'case': case, 'K': K, 'window': [start, rows[-1]['time']], 'samples': len(same), 'closure': name,
                 'ratio': total_drain / total_real,
                 'realBelowLayer': sum(real[1:layer + 1]) / total_real,

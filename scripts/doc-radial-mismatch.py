@@ -64,7 +64,20 @@ assert coarse[('iso-1', 32)] > 1.3 and coarse[('iso-1', 64)] < 1.1
 
 # ---- two dimensions: the same comparison on the invariant that actually cascades there
 assert len(two) >= 3
+# ---- the contrast survives a change of weighting, so the two dimensions can be compared on
+# ---- the same invariant (enstrophy) rather than each on its own
+for r in nrc:
+    assert r['realBelowLayerEnstrophy'] > 0.3 and r['drainBelowLayerEnstrophy'] < 0.2, r
+    assert r['drainTopEnstrophy'] / r['realTopEnstrophy'] > 1.15, r
+    assert r['drainBelowLayerEnstrophy'] / r['realBelowLayerEnstrophy'] < 0.5, r
+three_below_z = [r['realBelowLayerEnstrophy'] for r in nrc]
+three_drain_z = [r['drainBelowLayerEnstrophy'] for r in nrc]
 separated = [r for r in two if r['flow'] in ('forced', 'decay')]
+two_top_z = [r['lossTop'] for r in separated]
+two_top_ratio = [r['drainTop'] / r['lossTop'] for r in separated if r['lossTop'] > 0]
+assert all(0.5 < v < 1.2 for v in two_top_ratio), two_top_ratio
+assert max(two_top_z) > 0.8 and max(three_below_z) > 0.5
+
 assert separated and all(r['lossTop'] > 0.8 for r in separated)
 assert all(abs(r['lossBelowLayer']) < 0.15 for r in separated)
 # With the forcing inside the resolved range the true loss is less concentrated.
@@ -177,14 +190,30 @@ doc = f'''# 抽取过多与能量堆积并不矛盾：闭合把阻尼放错了�
 - **所以在二维（强迫与截断分离良好时），顶端集中不是缺陷而是正确答案**；在三维，同样的集中是缺陷，因为那里真实的能量损失有 {pct(min(r['realBelowLayer'] for r in nrc))}–{pct(max(r['realBelowLayer'] for r in nrc))} 发生在层下。
 - 二维的拟能总量比也有 {min(r['ratio'] for r in two):.1f}–{max(r['ratio'] for r in two):.1f}，即同样"总量偏大"，但预报仍然准确。这与三维的缩放检验一致：**放对位置比总量准确更重要。**
 
-需要说清一个不对等：两个维度是按各自的级串不变量比较的（二维拟能、三维能量），这是唯一有意义的比法——二维的净能量损失本就接近零，按能量分解得到的份额没有定义（脚本里表现为远大于 1 或负的数值）。因此"二维集中、三维分散"是就各自级串量而言的，不是同一权重下的直接对比。
+### 换成同一个不变量后，对比依然成立
+
+上面的三维数字按能量加权，二维按拟能加权，权重不同。把三维的每个壳层也乘上 k²（壳层内 k² 近似常数，因此这一步是精确到该近似的），两边就都落在**拟能**上：
+
+| 量 | 三维（4 算例 × 3 截断） | 二维（强迫与衰减） |
+|---|---|---|
+| 真实损失的层下份额 | {min(three_below_z):.2f}–{max(three_below_z):.2f} | ≈ 0（±0.15） |
+| NRC 抽取的层下份额 | {min(three_drain_z):.2f}–{max(three_drain_z):.2f} | ≈ 0 |
+| 真实损失的顶端 3 壳份额 | {min(r['realTopEnstrophy'] for r in nrc):.2f}–{max(r['realTopEnstrophy'] for r in nrc):.2f} | {min(two_top_z):.2f}–{max(two_top_z):.2f} |
+| NRC 顶端份额 / 真值 | {min(r['drainTopEnstrophy'] / r['realTopEnstrophy'] for r in nrc):.2f}–{max(r['drainTopEnstrophy'] / r['realTopEnstrophy'] for r in nrc):.2f} 倍 | {min(two_top_ratio):.2f}–{max(two_top_ratio):.2f} 倍 |
+| NRC 层下份额 / 真值 | {min(r['drainBelowLayerEnstrophy'] / r['realBelowLayerEnstrophy'] for r in nrc):.2f}–{max(r['drainBelowLayerEnstrophy'] / r['realBelowLayerEnstrophy'] for r in nrc):.2f} 倍 | — |
+
+**所以"二维集中、三维分散"不是权重造成的假象**：在同一个不变量下，三维真实的级串损失仍有 {min(three_below_z):.0%}–{max(three_below_z):.0%} 发生在吸收层以下，二维则几乎全部（顶端三壳 {min(two_top_z):.2f}–{max(two_top_z):.2f}）发生在顶端。NRC 的层下份额只有真值的 {min(r['drainBelowLayerEnstrophy'] / r['realBelowLayerEnstrophy'] for r in nrc):.0%}–{max(r['drainBelowLayerEnstrophy'] / r['realBelowLayerEnstrophy'] for r in nrc):.0%}，顶端则是真值的 {min(r['drainTopEnstrophy'] / r['realTopEnstrophy'] for r in nrc):.1f}–{max(r['drainTopEnstrophy'] / r['realTopEnstrophy'] for r in nrc):.1f} 倍。
+
+换成拟能加权后，顶端的过量比能量加权时温和（{min(r['drainTopEnstrophy'] / r['realTopEnstrophy'] for r in nrc):.2f}–{max(r['drainTopEnstrophy'] / r['realTopEnstrophy'] for r in nrc):.2f} 倍，能量加权为 {min(r['topAbsolute'] / r['belowAbsolute'] for r in nrc):.1f} 倍以上的集中度），**层下不足才是两种权重下都稳健的信号**。
+
+（二维无法按能量做同样的分解：它的净能量损失本就接近零，份额没有定义，脚本里表现为远大于 1 或负的数值。）
 
 ## 这没有解决什么
 
 - 只诊断了 NRC 的径向错置，并证明"调总量"不是解法。**没有提出新的闭合**；形状正确的两个对照（斜率闭合、在线 EDQNM）来自[另一份研究](subgrid-3d.md)。
 - 本文只给出诊断，没有据此构造按真实损失剖面成形的层。三参数（强度 r(K)、起点、曲率 p）的独立扫描由 `scripts/layer-scan.ts` 与 `src/lib/turbulence/layer2.ts` 在做，结果见 `results/layer-scan-n32.json`；本文的结论为它提供了判据：应当以“层下份额接近真值”为目标，而不是只调总量。
 - 先验比较作用在真值场上，其尾部比粗网格运行中的更满，所以总量比会偏高（这一点 [subgrid-3d.md](subgrid-3d.md) 已说明）。本文用的是同一批数，因此各闭合之间的比较不受影响。
-- 三维四种流动、K = 10/14/21；二维三种流动、K = 21/42/63。两个维度按不同不变量比较，见上。
+- 三维四种流动、K = 10/14/21；二维三种流动、K = 21/42/63。两个维度已在同一不变量（拟能）下比较，见上。
 - 每种设置一次实现，没有误差棒。
 
 ## 复现
