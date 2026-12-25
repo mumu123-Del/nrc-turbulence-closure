@@ -35,7 +35,7 @@ SPLITS = {  # name: (start, end, stride in 6 h steps, regions)
 }
 
 _session = requests.Session()
-_session.mount("https://", requests.adapters.HTTPAdapter(pool_maxsize=32, max_retries=5))
+_session.mount("https://", requests.adapters.HTTPAdapter(pool_maxsize=64, max_retries=5))
 
 
 def fetch(key):

@@ -60,5 +60,19 @@ class CoreTests(unittest.TestCase):
         torch.testing.assert_close(s.crps[0], direct.mean((1, 2))[...], atol=1e-5, rtol=1e-4)
 
 
+class SmoothConservationTest(unittest.TestCase):
+    def test_smooth_projection_is_exact_and_has_no_block_edges(self):
+        torch.manual_seed(0)
+        lat = np.arange(10, 58, 0.25)
+        w = ops.area_weights(lat)
+        smooth = ops.smooth_up(torch.randn(2, 4, 34, 50))[..., 6:-6, 6:-6]
+        y = smooth[..., :192, :288]
+        c = ops.coarsen(y, w) + torch.randn(2, 4, 32, 48)
+        out = ops.project_smooth(y, c, w)
+        self.assertLess(float((ops.coarsen(out, w) - c).abs().max()), 1e-4)
+        block = ops.project(y, c, w, smooth_iters=0)
+        self.assertLess(float(ops.edge_jump_ratio(out).mean()), float(ops.edge_jump_ratio(block).mean()))
+
+
 if __name__ == "__main__":
     unittest.main()
