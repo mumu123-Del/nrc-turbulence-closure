@@ -37,7 +37,8 @@ table = '\n'.join(scanrow(r) for r in sorted(grid, key=lambda r: (r['rK'], r['st
 
 # held-out results, if present
 ho = {}
-for path in glob.glob(f'{REPO}/.run/ho-*.json'):
+paths = glob.glob(f'{REPO}/results/layer-scan-heldout/ho-*.json') or glob.glob(f'{REPO}/.run/ho-*.json')
+for path in paths:
     name = os.path.basename(path)[3:-5]
     try:
         lines = [json.loads(l) for l in open(path) if l.startswith('{')]
@@ -89,6 +90,65 @@ for tag, store, nu in (('hill', H, '0.004'), ('rough', HR, '0.002')):
     sections.append(f'### 地形绕流（ν = {nu}）\n\n' + '\n'.join(lines))
 heldout = '\n\n'.join(sections) if sections else '（独立检验尚未完成。）'
 
+# Where the damping acts: share of Σ r(k)E(k) below 0.85K, the diagnostic of docs/radial-mismatch.md.
+Kscan = d['K']
+def below_share(r):
+    E = r['spectrum']
+    if r['label'] == 'baseline-p8':
+        f = lambda k: (k / Kscan) ** 16
+    else:
+        def f(k):
+            t = (k / Kscan - r['start']) / (1 - r['start'])
+            return r['rK'] * t ** r['p'] if t > 0 else 0.0
+    num = den = 0.0
+    for k in range(1, Kscan + 1):
+        w = f(k) * E[k]
+        den += w
+        if k <= 0.85 * Kscan:
+            num += w
+    return num / den if den > 0 else float('nan')
+
+baseShare = below_share(base)
+candShares = {r['label']: below_share(r) for r in cands}
+assert baseShare < 0.3 and all(v > 0.6 for v in candShares.values()), (baseShare, candShares)
+shareTable = '\n'.join(['| 闭合 | 层下（k ≤ 0.85K）阻尼份额 |', '|---|---:|',
+                        f"| p = 8（默认） | {baseShare:.2f} |"] +
+                       [f"| {k} | {v:.2f} |" for k, v in candShares.items()])
+
+# Verdict from the held-out terrain runs, if available.
+verdict = ''
+worst = []
+for tag, store, nu in (('hill', H, '0.004'), ('rough', HR, '0.002')):
+    for ng in (32, 64):
+        ref = store[(ng, 'adaptive')]['rows'][-1]['error']
+        for n in names:
+            key = f'{n}-{tag}{ng}'
+            if key in ho:
+                err = ho[key]['rows'][-1]['error']
+                worst.append((key, err, ref))
+if worst:
+    assert all(err > ref for _, err, ref in worst), worst
+    lo = min(err / ref - 1 for _, err, ref in worst)
+    hi = max(err / ref - 1 for _, err, ref in worst)
+    tails = [ho[f'{n}-{tag}{ng}']['rows'][-1]['tail'] for tag in ('hill', 'rough') for ng in (32, 64)
+             for n in names if f'{n}-{tag}{ng}' in ho]
+    verdict = f"""
+## 判定：筛选标准不能迁移
+
+三个候选在**全部 {len(worst)} 个独立地形检验上都比默认 p = 8 更差**（误差高出 {100 * lo:.0f}%–{100 * hi:.0f}%），并把截断附近能量压到参考解的 {100 * min(tails):.0f}%–{100 * max(tails):.0f}%（默认为 61%–80%）。Taylor–Green 上能量也更远，只有 `rK17-s0.65-p1` 的峰值时刻（9.23）比默认（8.07）更接近参考 8.81。
+
+**所以"低堆积 + 保住可分辨能量 + 宽通量平台"不是预报精度的有效代理。** 在强迫统计态上挑出的层，换到衰减/绕流算例就失效。默认 p = 8 没有被推翻。
+
+### 与"阻尼放错位置"诊断的关系
+
+[抽取过多与能量堆积](radial-mismatch.md) 测得真实次网格损失约一半发生在 k ≤ 0.85K，而默认闭合把九成放在顶端。本文的候选正是把阻尼下移：
+
+{shareTable}
+
+方向与该诊断一致（真值约 0.5），但**幅度过头**（0.66–0.82），而且预报反而更差。这说明只匹配阻尼的**径向分布**不够：先验测量同时指出默认闭合的**总量**是真实损失的 1.9–4.9 倍，两者必须一起匹配；在后验运行里流动还会自行调整谱形。把两件事分开调，会得到本文这样的失败。
+"""
+
+
 doc = f'''# 吸收层的三个独立旋钮：强度、层宽、曲率
 
 [形状—强度对照](order-control.md) 的结论是：单参数族 (k/K)^2p 里 p 同时决定层宽和强度，无法分离。本文把层写成三个独立参数
@@ -130,7 +190,7 @@ r(k) = rK · [ (k/K − start) / (1 − start) ]_+^p
 这些算例没有参与上面的筛选。
 
 {heldout}
-
+{verdict}
 ## 限制
 
 - 每个组合只有一次实现，只有一种强迫、一个分辨率（{d['n']}³）。
@@ -144,7 +204,7 @@ npm run layer-scan -- 32 36 full      # 约 15 分钟，逐条落盘
 python3 scripts/doc-layer-scan.py
 ```
 
-数据：`results/layer-scan-n{d['n']}.json`；独立检验原始输出在 `.run/ho-*.json`（本地运行目录，不入库）。
+数据：`results/layer-scan-n{d['n']}.json`；独立检验原始输出在 `results/layer-scan-heldout/`。
 '''
 open(f'{REPO}/docs/layer-scan.md', 'w').write(doc)
 print('ok', len(doc), 'heldout sections', len(sections))
