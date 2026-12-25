@@ -1,4 +1,5 @@
 import { CascadeClosure3, FixedClosure3, moments3, vec3, type Closure3, type Solver3, type Vec3 } from './solver3';
+import { edqnmTransfer } from './edqnm';
 import { Grid3, modes3, prefix3, type Modes3 } from './spectral3';
 
 // Closures for three-dimensional turbulence beyond the cascade closure of solver3.ts.
@@ -171,19 +172,20 @@ export class SpectralViscosity3 implements Closure3 {
   }
 }
 
-/** Power-law fit E(k) = level·(k/K)^−slope over the shells (K/2, K]. */
-export function cutoffFit(solver: Solver3) {
-  const { modes, state, K } = solver;
+/**
+ * Power-law fit E(k) = level·(k/K)^−slope over the shells (K/2, K], where shells[k] is the energy
+ * of the modes k − 1 < |k| ≤ k.
+ */
+export function shellFit(shells: ArrayLike<number>, K: number) {
   let count = 0;
   let sx = 0;
   let sy = 0;
   let sxx = 0;
   let sxy = 0;
   for (let k = Math.floor(K / 2) + 1; k <= K; k++) {
-    const e = moments3(state, modes, prefix3(modes, k), prefix3(modes, k - 1)).energy;
-    if (!(e > 0)) return { slope: Infinity, level: 0 };
+    if (!(shells[k] > 0)) return { slope: Infinity, level: 0 };
     const x = Math.log((k - 0.5) / K);
-    const y = Math.log(e);
+    const y = Math.log(shells[k]);
     count++;
     sx += x;
     sy += y;
@@ -192,6 +194,13 @@ export function cutoffFit(solver: Solver3) {
   }
   const b = (count * sxy - sx * sy) / (count * sxx - sx * sx);
   return { slope: -b, level: Math.exp((sy - b * sx) / count) };
+}
+
+export function cutoffFit(solver: Solver3) {
+  const { modes, state, K } = solver;
+  const shells = new Float64Array(K + 1);
+  for (let k = Math.floor(K / 2) + 1; k <= K; k++) shells[k] = moments3(state, modes, prefix3(modes, k), prefix3(modes, k - 1)).energy;
+  return shellFit(shells, K);
 }
 
 /**
@@ -320,6 +329,12 @@ export const SLOPE_DESIGN = {
   shape: null as number | null,
 };
 
+/** κ and q for a spectral slope, held at the ends of the fitted range outside it. */
+export function slopeLaw(slope: number, design: typeof SLOPE_DESIGN = SLOPE_DESIGN) {
+  const n = Math.min(Math.max(slope, 5 / 3), 6);
+  return { kappa: design.kappa ?? Math.exp(design.level + design.growth * n), q: design.shape ?? design.gain * n + design.offset };
+}
+
 /**
  * Kovasznay's flux Π = κ·K^(5/2)·E(K)^(3/2) as the total subgrid drain, with κ and the shape of the
  * eddy viscosity ν_e ∝ (k/K)^q taken from the spectral slope n at the cutoff. Unlike a drain that is
@@ -342,10 +357,7 @@ export class SlopeClosure3 implements Closure3 {
     const { modes, state } = solver;
     const { slope, level } = cutoffFit(solver);
     this.slope = slope;
-    // Outside the range of the fit the slope is held at its ends.
-    const n = Math.min(Math.max(slope, 5 / 3), 6);
-    const kappa = design.kappa ?? Math.exp(design.level + design.growth * n);
-    const q = design.shape ?? design.gain * n + design.offset;
+    const { kappa, q } = slopeLaw(slope, design);
     const target = kappa * K ** 2.5 * level ** 1.5;
     let drained = 0;
     for (let m = 0; m < rate.length; m++) {
@@ -363,6 +375,69 @@ export class SlopeClosure3 implements Closure3 {
   }
 }
 
+/**
+ * Least-squares fit ln E = c − n·ln k − δ·k over the shells (K/3, K], with n ≥ 0 and δ ≥ 0: the
+ * continuation of the spectrum beyond the cutoff used by Baerenzung et al. (2008).
+ */
+export function spectrumTail(shells: ArrayLike<number>, K: number) {
+  const points: [number, number, number][] = [];
+  for (let k = Math.floor(K / 3) + 1; k <= K; k++) if (shells[k] > 0) points.push([Math.log(k - 0.5), k - 0.5, Math.log(shells[k])]);
+  if (points.length < 3) return null;
+  const mean = (i: number) => points.reduce((sum, p) => sum + p[i], 0) / points.length;
+  const [mx, mk, my] = [mean(0), mean(1), mean(2)];
+  const cov = (i: number, a: number, j: number, b: number) => points.reduce((sum, p) => sum + (p[i] - a) * (p[j] - b), 0);
+  const [xx, kk, xk, xy, ky] = [cov(0, mx, 0, mx), cov(1, mk, 1, mk), cov(0, mx, 1, mk), cov(0, mx, 2, my), cov(1, mk, 2, my)];
+  const det = xx * kk - xk * xk;
+  let n = -(xy * kk - ky * xk) / det;
+  let delta = -(ky * xx - xy * xk) / det;
+  // Both must be damping; if one is not, it is dropped and the other refitted alone.
+  if (n < 0) [n, delta] = [0, -ky / kk];
+  else if (delta < 0) [n, delta] = [-xy / xx, 0];
+  if (n < 0 || delta < 0) return null;
+  const c = my + n * mx + delta * mk;
+  return (k: number) => Math.exp(c - n * Math.log(k) - delta * k);
+}
+
+/**
+ * Subgrid drain from the EDQNM theory, solved at every step for the spectrum of the run itself,
+ * continued beyond the cutoff by `spectrumTail`. After Chollet & Lesieur (1981) and Baerenzung,
+ * Politano, Ponty & Pouquet (2008); λ is the textbook value and nothing is fitted to the
+ * references. A net gain of a shell (backscatter) is set to zero.
+ */
+export class EdqnmClosure3 implements Closure3 {
+  readonly id = 'edqnm';
+  private readonly rate: Float64Array;
+  private readonly shell: Int32Array;
+
+  constructor(private readonly K: number) {
+    const { k2 } = modes3(K);
+    this.rate = new Float64Array(k2.length);
+    this.shell = Int32Array.from(k2, (v) => Math.ceil(Math.sqrt(v) - 1e-9));
+  }
+
+  prepare(solver: Solver3) {
+    const { K, rate, shell } = this;
+    const { modes, state } = solver;
+    const shells = new Float64Array(K + 1);
+    for (let k = 1; k <= K; k++) shells[k] = moments3(state, modes, prefix3(modes, k), prefix3(modes, k - 1)).energy;
+    const tail = spectrumTail(shells, K);
+    if (!tail) {
+      rate.fill(0);
+      return;
+    }
+    const spectrum = (k: number) => (k > K ? tail(k) : shells[Math.max(1, Math.ceil(k))]);
+    const centres = Array.from({ length: K }, (_, i) => i + 0.5);
+    const transfer = edqnmTransfer(spectrum, centres, { viscosity: solver.flow.viscosity, top: 4 * K, step: 0.5, beyond: K });
+    // ν_e of each shell from its loss −T = 2ν_e k²E.
+    const eddy = transfer.map((t, i) => (shells[i + 1] > 0 ? Math.max(0, -t / (2 * centres[i] ** 2 * shells[i + 1])) : 0));
+    for (let m = 1; m < rate.length; m++) rate[m] = eddy[shell[m] - 1] * modes.k2[m];
+  }
+
+  damping() {
+    return this.rate;
+  }
+}
+
 /** Builds a three-dimensional closure from its command-line name. */
 export function closure3(spec: string, K: number, n: number): Closure3 | null {
   const [kind, a, b] = spec.split(':');
@@ -373,6 +448,7 @@ export function closure3(spec: string, K: number, n: number): Closure3 | null {
   if (kind === 'spectral-dynamic') return new SpectralDynamic3(K);
   if (kind === 'balance') return new BalanceClosure3(K, a === 'raw' ? { viscousShare: false } : a === 'shape' ? { shape: Number(b) } : {});
   if (kind === 'slope') return new SlopeClosure3(K, a === 'kappa' ? { kappa: Number(b) } : a === 'shape' ? { shape: Number(b) } : {});
+  if (kind === 'edqnm') return new EdqnmClosure3(K);
   if (kind === 'fixed') return new FixedClosure3(modes3(K), Number(a), Number(b));
   throw new Error(`Unknown closure "${spec}"`);
 }

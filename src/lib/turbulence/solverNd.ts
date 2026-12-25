@@ -1,5 +1,6 @@
 import { NRC_DESIGN, type NrcDesign } from './closures';
 import { FftNd } from './fftnd';
+import { shellFit, slopeLaw } from './closures3';
 import { localSpeed } from './speedlaw';
 
 // Incompressible Navier–Stokes on the 2π-periodic d-torus, any d ≥ 2,
@@ -208,6 +209,15 @@ export class SolverNd {
     return sum;
   }
 
+  /** Energy each stored mode gains from the nonlinear term per unit time. */
+  transfer(): Float64Array {
+    const out = this.slopes[0];
+    this.tendency(this.state, out);
+    const gain = new Float64Array(this.count);
+    for (let a = 0; a < this.d; a++) for (let i = 0; i < 2 * this.count; i++) gain[i >> 1] += this.state[a][i] * out[a][i];
+    return gain;
+  }
+
   maxSpeed() {
     this.toPhysical(this.state);
     let top = 0;
@@ -379,6 +389,35 @@ export class LocalClosureNd implements ClosureNd {
     this.slope = estimate.slope;
     const r0 = (design.order - estimate.exponent / 2) * estimate.speed * design.attenuation;
     for (let m = 0; m < this.rate.length; m++) this.rate[m] = r0 * this.profile[m];
+  }
+
+  damping() {
+    return this.rate;
+  }
+}
+
+/** SlopeClosure3 of closures3.ts in any dimension, with the constants fitted in three. */
+export class SlopeClosureNd implements ClosureNd {
+  slope = 0;
+  private readonly rate: Float64Array;
+
+  constructor(private readonly K: number, private readonly k2: Float64Array) {
+    this.rate = new Float64Array(k2.length);
+  }
+
+  prepare(solver: SolverNd) {
+    const { K, k2, rate } = this;
+    const shells = solver.shellEnergy();
+    const { slope, level } = shellFit(shells, K);
+    this.slope = slope;
+    const { kappa, q } = slopeLaw(slope);
+    let drained = 0;
+    for (let m = 0; m < rate.length; m++) {
+      rate[m] = k2[m] * (k2[m] / (K * K)) ** (q / 2);
+      for (let a = 0; a < solver.d; a++) drained += rate[m] * (solver.state[a][2 * m] ** 2 + solver.state[a][2 * m + 1] ** 2);
+    }
+    const strength = drained > 0 ? (kappa * K ** 2.5 * level ** 1.5) / drained : 0;
+    for (let m = 0; m < rate.length; m++) rate[m] *= strength;
   }
 
   damping() {
