@@ -290,6 +290,15 @@ def predict(net, G, Md, ix, known):
                                for j in range(0, len(ix), 1024)])
 
 
+def fit_or_load(path, net, *args):
+    if os.environ.get("OMNI3_RESUME") and os.path.exists(path):
+        net.load_state_dict(torch.load(path))
+        return None, "loaded"
+    out = fit(net, *args)
+    torch.save(net.state_dict(), path)
+    return out
+
+
 def fit(net, G, Md, tr, seed, epochs, bs, lr, tag):
     rng = np.random.default_rng(seed)
     va = G.index("val", "seen")                       # labels of held-out stations are never used
@@ -376,13 +385,15 @@ def table(G, Md, ix, flag):
     f = flag.astype(np.float32)[:, None]
     has = (s < Md.S0)[:, None].astype(np.float32)
     sm = np.where(s < Md.S0, s, 0)
-    sat = Md.sat[i, sm].astype(np.float32) / 25
+    if getattr(Md, "satsum", None) is None:  # patch summaries once per (init, station), not once per sample
+        Md.satsum = np.stack([np.concatenate([a[..., 7:9, 7:9].mean((-1, -2), dtype=np.float32),
+                                              a.mean((-1, -2), dtype=np.float32)], -1) for a in Md.sat]) / 25
     tok = G.tok[i, s].astype(np.float32)
     return np.concatenate([
         G.x[i, s, l], G.own[i, s, l] * f, f, G.oi[i, s][:, None], G.oivar[i, s][:, None],
         tok[:, :6, [0, 2, 5, 7]].reshape(len(ix), -1), tok[:, :, 0].mean(1, keepdims=True),
         tok[:, :, 0].std(1, keepdims=True), Md.mot[i, sm] * has, Md.adv[i, sm, l] * has,
-        sat[:, :, 7:9, 7:9].mean((2, 3)) * has, sat.mean((2, 3)) * has, Md.c3d[i, sm] * has, Md.aero[i, sm, l] * has,
+        Md.satsum[i, sm] * has, Md.c3d[i, sm] * has, Md.aero[i, sm, l] * has,
         Md.static[sm] * has, has], 1).astype(np.float32)
 
 
@@ -476,18 +487,19 @@ def main():
         torch.manual_seed(seed)
         Md.drop("full")
         net = make_net(G, Md)
-        _, hist[f"pre_{seed}"] = fit(net, G, Md, pre, seed, 5, 512, 2.5e-3, f"pretrain{seed}")
-        torch.save(net.state_dict(), f"{HERE}/weights/omni3_pre_{seed}.pt")
+        _, hist[f"pre_{seed}"] = fit_or_load(f"{HERE}/weights/omni3_pre_{seed}.pt", net, G, Md, pre, seed, 5, 512,
+                                              2.5e-3, f"pretrain{seed}")
         base = {k: p.clone() for k, p in net.state_dict().items()}
         for v in ("full", "dsd", "nosat", "noaero", "nostatic"):
             torch.manual_seed(100 + seed)
             net.load_state_dict(base)
+            path = f"{HERE}/weights/omni3_{v}_{seed}.pt"
             if v == "dsd":
                 dsd_pretrain(net, seed)
                 torch.manual_seed(100 + seed)
             Md.drop(v)
-            _, hist[f"{v}_{seed}"] = fit(net, G, Md, G.index("train", "seen"), seed, 6, 256, 6e-4, f"{v}{seed}")
-            torch.save(net.state_dict(), f"{HERE}/weights/omni3_{v}_{seed}.pt")
+            _, hist[f"{v}_{seed}"] = fit_or_load(path, net, G, Md, G.index("train", "seen"), seed, 6, 256, 6e-4,
+                                                 f"{v}{seed}")
             for t, f in FLAG.items():
                 acc[v, t] = acc.get((v, t), 0) + predict(net, G, Md, test[t], f) / len(SEEDS)
                 if v in ("full", "dsd"):
@@ -509,7 +521,8 @@ def main():
     for seed in SEEDS:
         torch.manual_seed(seed)
         net = make_net(Gs, Md)
-        _, hist[f"sparse_{seed}"] = fit(net, Gs, Md, Gs.index("train", "seen"), seed, 14, 256, 2e-3, f"sparse{seed}")
+        _, hist[f"sparse_{seed}"] = fit_or_load(f"{HERE}/weights/omni3_sparse_{seed}.pt", net, Gs, Md,
+                                                 Gs.index("train", "seen"), seed, 14, 256, 2e-3, f"sparse{seed}")
         for t, f in FLAG.items():
             ix = Gs.index("test", WHO[t])
             assert np.array_equal(ix, test[t])

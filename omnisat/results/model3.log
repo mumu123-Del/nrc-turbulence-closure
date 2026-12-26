@@ -1,0 +1,68 @@
+stations 217 + aux 1028 OI {'train_mse': 1.7840357834294012, 'length_km': 80.0, 'noise': 1.0} samples pre 94311 train 13242 val 4328
+dsd pretrain 0 n 1130 loss 0.486
+dsd pretrain 1 n 1130 loss 0.589
+dsd pretrain 2 n 1130 loss 0.582
+validation {'full': 0.668801340380483, 'dsd': 0.6685916164068977} -> main network: dsd
+sparse0 epoch 0 val 0.7013 2s
+sparse0 epoch 1 val 0.6885 2s
+sparse0 epoch 2 val 0.69 2s
+sparse0 epoch 3 val 0.682 2s
+sparse0 epoch 4 val 0.6844 3s
+sparse0 epoch 5 val 0.6827 2s
+sparse0 epoch 6 val 0.6804 3s
+sparse0 epoch 7 val 0.6768 3s
+sparse0 epoch 8 val 0.6861 3s
+sparse0 epoch 9 val 0.6804 2s
+sparse0 epoch 10 val 0.6881 3s
+sparse0 epoch 11 val 0.6839 3s
+sparse0 epoch 12 val 0.6875 3s
+sparse0 epoch 13 val 0.6878 3s
+sparse1 epoch 0 val 0.7056 3s
+sparse1 epoch 1 val 0.693 3s
+sparse1 epoch 2 val 0.6831 3s
+sparse1 epoch 3 val 0.6837 3s
+sparse1 epoch 4 val 0.6824 3s
+sparse1 epoch 5 val 0.6814 3s
+sparse1 epoch 6 val 0.6841 3s
+sparse1 epoch 7 val 0.6868 3s
+sparse1 epoch 8 val 0.6926 3s
+sparse1 epoch 9 val 0.6815 3s
+sparse1 epoch 10 val 0.6909 3s
+sparse1 epoch 11 val 0.6846 3s
+sparse1 epoch 12 val 0.6883 3s
+sparse1 epoch 13 val 0.6878 3s
+sparse2 epoch 0 val 0.706 3s
+sparse2 epoch 1 val 0.6895 3s
+sparse2 epoch 2 val 0.6824 3s
+sparse2 epoch 3 val 0.6875 3s
+sparse2 epoch 4 val 0.6854 3s
+sparse2 epoch 5 val 0.6813 2s
+sparse2 epoch 6 val 0.6928 3s
+sparse2 epoch 7 val 0.6791 3s
+sparse2 epoch 8 val 0.6753 3s
+sparse2 epoch 9 val 0.6806 3s
+sparse2 epoch 10 val 0.6814 3s
+sparse2 epoch 11 val 0.6819 3s
+sparse2 epoch 12 val 0.6869 3s
+sparse2 epoch 13 val 0.6862 3s
+gbm 0.1 iters 92 3s
+gbm 0.25 iters 102 3s
+gbm 0.5 iters 276 6s
+gbm 0.75 iters 775 16s
+gbm 0.9 iters 289 6s
+known all 13692 {'wn3': 0.721, 'linear_sparse': 0.653, 'linear_dense': 0.654, 'v1': 0.655, 'net_full': 0.643, 'net_dsd': 0.643, 'net_nosat': 0.642, 'net_noaero': 0.643, 'net_nostatic': 0.642, 'net': 0.643, 'net_sparse': 0.646, 'gbm': 0.633, 'omni3_nocal': 0.628, 'omni3': 0.627}
+known lead1 3348 {'wn3': 0.692, 'linear_sparse': 0.47, 'linear_dense': 0.47, 'v1': 0.504, 'net_full': 0.45, 'net_dsd': 0.45, 'net_nosat': 0.451, 'net_noaero': 0.452, 'net_nostatic': 0.451, 'net': 0.45, 'net_sparse': 0.454, 'gbm': 0.47, 'omni3_nocal': 0.455, 'omni3': 0.453}
+known lead6 3448 {'wn3': 0.672, 'linear_sparse': 0.639, 'linear_dense': 0.639, 'v1': 0.626, 'net_full': 0.622, 'net_dsd': 0.624, 'net_nosat': 0.622, 'net_noaero': 0.623, 'net_nostatic': 0.623, 'net': 0.624, 'net_sparse': 0.628, 'gbm': 0.615, 'omni3_nocal': 0.611, 'omni3': 0.615}
+known lead12 3442 {'wn3': 0.767, 'linear_sparse': 0.753, 'linear_dense': 0.752, 'v1': 0.757, 'net_full': 0.747, 'net_dsd': 0.748, 'net_nosat': 0.746, 'net_noaero': 0.747, 'net_nostatic': 0.746, 'net': 0.748, 'net_sparse': 0.758, 'gbm': 0.732, 'omni3_nocal': 0.729, 'omni3': 0.728}
+known lead24 3454 {'wn3': 0.754, 'linear_sparse': 0.746, 'linear_dense': 0.749, 'v1': 0.731, 'net_full': 0.746, 'net_dsd': 0.745, 'net_nosat': 0.744, 'net_noaero': 0.744, 'net_nostatic': 0.744, 'net': 0.745, 'net_sparse': 0.738, 'gbm': 0.711, 'omni3_nocal': 0.714, 'omni3': 0.708}
+known us 10349 {'wn3': 0.731, 'linear_sparse': 0.668, 'linear_dense': 0.669, 'v1': 0.669, 'net_full': 0.656, 'net_dsd': 0.657, 'net_nosat': 0.655, 'net_noaero': 0.657, 'net_nostatic': 0.656, 'net': 0.657, 'net_sparse': 0.659, 'gbm': 0.645, 'omni3_nocal': 0.641, 'omni3': 0.639}
+known asia 3343 {'wn3': 0.692, 'linear_sparse': 0.607, 'linear_dense': 0.608, 'v1': 0.613, 'net_full': 0.601, 'net_dsd': 0.601, 'net_nosat': 0.601, 'net_noaero': 0.601, 'net_nostatic': 0.6, 'net': 0.601, 'net_sparse': 0.605, 'gbm': 0.596, 'omni3_nocal': 0.591, 'omni3': 0.591}
+known diffs {'omni3-wn3': [-0.094, -0.105, -0.084], 'omni3-v1': [-0.028, -0.033, -0.023], 'omni3-linear_dense': [-0.027, -0.032, -0.022], 'omni3-omni3_nocal': [-0.001, -0.002, -0.0], 'net_full-net_sparse': [-0.003, -0.008, 0.002], 'net_full-net_nosat': [0.001, -0.001, 0.002], 'net_full-net_noaero': [-0.0, -0.001, -0.0], 'net_full-net_nostatic': [0.001, -0.001, 0.002], 'net_dsd-net_full': [0.0, 0.0, 0.001], 'net-gbm': [0.01, 0.005, 0.015]}
+unseen all 4422 {'wn3': 0.733, 'linear_sparse': 0.732, 'linear_dense': 0.727, 'v1': 0.756, 'net_full': 0.75, 'net_dsd': 0.749, 'net_nosat': 0.748, 'net_noaero': 0.75, 'net_nostatic': 0.746, 'net': 0.749, 'net_sparse': 0.745, 'gbm': 0.737, 'omni3_nocal': 0.734, 'omni3': 0.728}
+unseen lead1 1066 {'wn3': 0.702, 'linear_sparse': 0.696, 'linear_dense': 0.68, 'v1': 0.728, 'net_full': 0.693, 'net_dsd': 0.693, 'net_nosat': 0.695, 'net_noaero': 0.696, 'net_nostatic': 0.695, 'net': 0.693, 'net_sparse': 0.707, 'gbm': 0.701, 'omni3_nocal': 0.693, 'omni3': 0.685}
+unseen lead6 1114 {'wn3': 0.678, 'linear_sparse': 0.676, 'linear_dense': 0.674, 'v1': 0.692, 'net_full': 0.684, 'net_dsd': 0.684, 'net_nosat': 0.684, 'net_noaero': 0.685, 'net_nostatic': 0.681, 'net': 0.684, 'net_sparse': 0.681, 'gbm': 0.682, 'omni3_nocal': 0.677, 'omni3': 0.676}
+unseen lead12 1121 {'wn3': 0.769, 'linear_sparse': 0.77, 'linear_dense': 0.767, 'v1': 0.792, 'net_full': 0.798, 'net_dsd': 0.796, 'net_nosat': 0.793, 'net_noaero': 0.796, 'net_nostatic': 0.79, 'net': 0.796, 'net_sparse': 0.79, 'gbm': 0.773, 'omni3_nocal': 0.774, 'omni3': 0.77}
+unseen lead24 1121 {'wn3': 0.783, 'linear_sparse': 0.782, 'linear_dense': 0.784, 'v1': 0.809, 'net_full': 0.822, 'net_dsd': 0.82, 'net_nosat': 0.818, 'net_noaero': 0.821, 'net_nostatic': 0.814, 'net': 0.82, 'net_sparse': 0.801, 'gbm': 0.789, 'omni3_nocal': 0.791, 'omni3': 0.777}
+unseen us 3669 {'wn3': 0.756, 'linear_sparse': 0.755, 'linear_dense': 0.751, 'v1': 0.783, 'net_full': 0.773, 'net_dsd': 0.773, 'net_nosat': 0.772, 'net_noaero': 0.773, 'net_nostatic': 0.769, 'net': 0.773, 'net_sparse': 0.765, 'gbm': 0.759, 'omni3_nocal': 0.757, 'omni3': 0.751}
+unseen asia 753 {'wn3': 0.626, 'linear_sparse': 0.616, 'linear_dense': 0.611, 'v1': 0.624, 'net_full': 0.636, 'net_dsd': 0.634, 'net_nosat': 0.635, 'net_noaero': 0.638, 'net_nostatic': 0.63, 'net': 0.634, 'net_sparse': 0.651, 'gbm': 0.628, 'omni3_nocal': 0.624, 'omni3': 0.615}
+unseen diffs {'omni3-wn3': [-0.006, -0.013, 0.002], 'omni3-v1': [-0.028, -0.033, -0.023], 'omni3-linear_dense': [0.001, -0.005, 0.007], 'omni3-omni3_nocal': [-0.007, -0.009, -0.004], 'net_full-net_sparse': [0.005, -0.002, 0.012], 'net_full-net_nosat': [0.002, -0.0, 0.004], 'net_full-net_noaero': [-0.0, -0.001, 0.001], 'net_full-net_nostatic': [0.004, 0.003, 0.006], 'net_dsd-net_full': [-0.001, -0.001, -0.001], 'net-gbm': [0.012, 0.007, 0.018]}
