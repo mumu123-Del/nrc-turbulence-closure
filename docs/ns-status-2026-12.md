@@ -68,3 +68,7 @@
 - https://github.com/openai/NavierStokesAndEuler
 - https://github.com/tristanbuckmaster/navier-stokes
 - https://arxiv.org/abs/2610.08144
+
+## 7. 追加复核
+
+并行会话新增的 `Beltrami`（任意振幅 ABC 流整体解）、`Large`（逐点唯一性）、`Residual`（后验 L² 误差界）在提交 c012e7a 上独立重编通过，公理仅三条标准公理（`lean/verify_independent_c012e7a.log`）。它们与爆破声称相容：爆破只要求*存在*某个坏初值。

@@ -5,7 +5,7 @@
 ## 已完成
 - `NS/Bridge.lean`：`BreakdownOnTorus → ¬ FeffermanB1`，以及“无解初值必然大”的两条无条件推论。
 - `verify_bridge.log`：0e96044 快照全量 `lake build` 通过；公理只有 propext / Classical.choice / Quot.sound。
-  之后并行会话提交的 `Beltrami`、`Large`、`Residual` **不在**这次复核范围内。
+  并行会话提交的 `Beltrami`、`Large`、`Residual` 随后在 c012e7a 上另行复核通过：`verify_independent_c012e7a.log`。
 - 网页 `../ns-audit-web/`。
 
 ## 复查

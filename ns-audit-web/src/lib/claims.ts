@@ -73,6 +73,15 @@ export const seed = [
     source: `${REPO}/lean/NS/ClayReduction.lean`,
   },
   {
+    slug: "beltrami",
+    line: "本仓库（并行会话）",
+    title: "大振幅 ABC / Beltrami 流的整体解",
+    statement: "curl u₀ = κu₀ ⇒ 任意振幅都有显式整体光滑解，且唯一。",
+    status: "checked",
+    detail: "经典显式解的形式化。说明初值大并不意味着爆破；只覆盖很特殊的一类初值。已在本轮独立重编复核。",
+    source: `${REPO}/lean/NS/Beltrami.lean`,
+  },
+  {
     slug: "global",
     line: "问题本身",
     title: "无外力整体正则性（Clay A、B）",
