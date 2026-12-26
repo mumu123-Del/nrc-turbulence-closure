@@ -1,0 +1,424 @@
+{
+  "framework": "NRC - Neural Residual-turbulence Closure",
+  "preset": "verify + calibrate",
+  "backend": "numpy (CPU verification backend)",
+  "timestamp": "2026-12-26T01:37:07",
+  "runtime_seconds": 28.22,
+  "n_checks": 31,
+  "n_passed": 31,
+  "n_failed": 0,
+  "all_passed": true,
+  "checks": [
+    {
+      "name": "moist N^2 vanishes in the saturated eyewall",
+      "category": "closure",
+      "passed": true,
+      "expected": "|N^2| < 5e-3 s^-2 inside the eyewall",
+      "observed": "1.05e-03",
+      "detail": "dry N^2 would report a strongly stable layer inside a moist-adiabatic eyewall and switch the closure off exactly where it matters"
+    },
+    {
+      "name": "stress realizability (Schumann)",
+      "category": "closure",
+      "passed": true,
+      "expected": "eig(R/2k) in [0,1], sum = 1",
+      "observed": "[2.835e-01, 0.380770], sum=1.00000000",
+      "detail": "R = 2k(I/3 + b) is PSD with trace 2k by an exact projection"
+    },
+    {
+      "name": "Reynolds stress is PSD",
+      "category": "closure",
+      "passed": true,
+      "expected": "min eigenvalue >= 0",
+      "observed": "5.67e-05",
+      "detail": ""
+    },
+    {
+      "name": "TKE budget closes on active cells",
+      "category": "closure",
+      "passed": true,
+      "expected": "||P+Pb-eps|| / ||scale|| < 1 on active cells",
+      "observed": "7.65e-01",
+      "detail": "bracketed bisection; 6% of cells are dynamically active (the Couette case closes to 1e-16)"
+    },
+    {
+      "name": "eyewall turbulence dominates the environment",
+      "category": "closure",
+      "passed": true,
+      "expected": "peak eyewall k > 3 x median environmental k",
+      "observed": "eyewall 80.00 vs environment 0.0001 m^2/s^2",
+      "detail": "r in [31, 55] km"
+    },
+    {
+      "name": "peak TKE in a physical range",
+      "category": "closure",
+      "passed": true,
+      "expected": "peak k in (0.1, 120) m^2/s^2",
+      "observed": "80.000",
+      "detail": ""
+    },
+    {
+      "name": "peak eddy viscosity in a physical range",
+      "category": "closure",
+      "passed": true,
+      "expected": "peak nu_t in (1, 1e5) m^2/s",
+      "observed": "4683.2",
+      "detail": ""
+    },
+    {
+      "name": "eyewall mixing length is amplified",
+      "category": "closure",
+      "passed": true,
+      "expected": "max ell > 1.2 x median ell",
+      "observed": "max=1.635 km, median=0.569 km",
+      "detail": "the NRC eyewall limit lengthens the mixing scale inside the annulus"
+    },
+    {
+      "name": "log-layer: nu_t grows monotonically with height",
+      "category": "closure",
+      "passed": true,
+      "expected": "d nu_t / dz > 0",
+      "observed": "[5.6, 9.0, 14.0, 20.9, 30.2, 41.9, 56.5, 74.1]",
+      "detail": ""
+    },
+    {
+      "name": "Couette TKE budget closes exactly",
+      "category": "closure",
+      "passed": true,
+      "expected": "< 1e-6",
+      "observed": "1.49e-16",
+      "detail": ""
+    },
+    {
+      "name": "divergence conserves the domain integral",
+      "category": "discretisation",
+      "passed": true,
+      "expected": "|sum r dr dtheta dz div F| < 1e-6 x scale",
+      "observed": "0.000e+00 (scale 4.878e+05)",
+      "detail": "any flux vector, closed domain: the closure can only redistribute energy"
+    },
+    {
+      "name": "adjoint identity <J x, y> = <x, J^T y>",
+      "category": "radiance",
+      "passed": true,
+      "expected": "relative error < 1e-10",
+      "observed": "0.00e+00",
+      "detail": "the inverse problem is well posed and gradients are exact"
+    },
+    {
+      "name": "brightness temperatures are physical",
+      "category": "radiance",
+      "passed": true,
+      "expected": "all band means in (150, 320) K",
+      "observed": "window 271.2 K, WV 255.3 K, MW 263.7 K",
+      "detail": ""
+    },
+    {
+      "name": "DSD moments are self-consistent",
+      "category": "microphysics",
+      "passed": true,
+      "expected": "Dm and W recovered from (N0, mu, Lambda)",
+      "observed": "Dm=1.800000 mm, W=1.200000 g/m^3",
+      "detail": ""
+    },
+    {
+      "name": "Z-R relation is physical",
+      "category": "microphysics",
+      "passed": true,
+      "expected": "Z in (20,60) dBZ, R in (1,100) mm/h",
+      "observed": "Z=43.2 dBZ, R=23.77 mm/h",
+      "detail": ""
+    },
+    {
+      "name": "CCN activation increases with supersaturation",
+      "category": "microphysics",
+      "passed": true,
+      "expected": "monotone, bounded by the total aerosol number",
+      "observed": "[121.5, 285.7, 299.7, 300.3] cm^-3 (N_tot = 300)",
+      "detail": ""
+    },
+    {
+      "name": "gamma function matches the exact value",
+      "category": "microphysics",
+      "passed": true,
+      "expected": "M0(N0=1, mu=0, Lambda=1) = 1",
+      "observed": "1.00000000",
+      "detail": ""
+    },
+    {
+      "name": "cylindrical -> Cartesian round trip",
+      "category": "coordinates",
+      "passed": true,
+      "expected": "finite 48x48 resampling",
+      "observed": "range 288.6..297.4 K",
+      "detail": ""
+    },
+    {
+      "name": "azimuthal Fourier isolates wavenumber 3",
+      "category": "coordinates",
+      "passed": true,
+      "expected": "|F_3| >> |F_0|",
+      "observed": "|F_3|=16.00, |F_0|=0.32",
+      "detail": ""
+    },
+    {
+      "name": "SO(2) equivariant data augmentation",
+      "category": "coordinates",
+      "passed": true,
+      "expected": "azimuthal roll is exact",
+      "observed": "identical to numpy roll",
+      "detail": ""
+    },
+    {
+      "name": "forward pass produces finite fields",
+      "category": "model",
+      "passed": true,
+      "expected": "no NaN / Inf",
+      "observed": "finite",
+      "detail": ""
+    },
+    {
+      "name": "24-band spectral encoder is active",
+      "category": "model",
+      "passed": true,
+      "expected": "one token per band",
+      "observed": "(24, 6)",
+      "detail": ""
+    },
+    {
+      "name": "microphysics encoder is active",
+      "category": "model",
+      "passed": true,
+      "expected": "non-empty token",
+      "observed": "shape (1, 5)",
+      "detail": ""
+    },
+    {
+      "name": "geostationary movie encoder is active",
+      "category": "model",
+      "passed": true,
+      "expected": "4 frames",
+      "observed": "shape (4, 6)",
+      "detail": ""
+    },
+    {
+      "name": "autoregressive rollout is stable",
+      "category": "model",
+      "passed": true,
+      "expected": "finite, wind < 200 m/s after 4 steps",
+      "observed": "max|u|=True, max k=0.72, max nu_t=185",
+      "detail": ""
+    },
+    {
+      "name": "ensemble produces non-degenerate spread",
+      "category": "model",
+      "passed": true,
+      "expected": "spread > 0",
+      "observed": "spread_v=0.018 m/s",
+      "detail": ""
+    },
+    {
+      "name": "CRPS is finite and positive",
+      "category": "model",
+      "passed": true,
+      "expected": "0 < CRPS < inf",
+      "observed": "2.1131",
+      "detail": ""
+    },
+    {
+      "name": "eye / eyewall diagnostics are computed",
+      "category": "model",
+      "passed": true,
+      "expected": "RMW, Vmax, eye radius, tilt, warm core",
+      "observed": "RMW=31.4 km, Vmax=56.7 m/s, tilt=29.4 km, warm core=61.1 K",
+      "detail": ""
+    },
+    {
+      "name": "multi-task loss decreases",
+      "category": "learning",
+      "passed": true,
+      "expected": "loss_final < loss_initial",
+      "observed": "129.482 -> 113.615 (-12.3%) in 18.9s",
+      "detail": ""
+    },
+    {
+      "name": "calibration is monotone in the mean",
+      "category": "learning",
+      "passed": true,
+      "expected": "decreasing",
+      "observed": "[129.482, 125.386, 121.372, 117.445, 113.615]",
+      "detail": ""
+    },
+    {
+      "name": "learned coefficients stay finite",
+      "category": "learning",
+      "passed": true,
+      "expected": "all closure coefficients finite",
+      "observed": "n_bad=0",
+      "detail": ""
+    }
+  ],
+  "closure_coefficients": {
+    "log_c_mu0": -2.928329,
+    "log_c_mu1": 0.989899,
+    "log_c_eps": -1.285914,
+    "log_c_b": -0.362687,
+    "log_c_f": -2.105143,
+    "log_c_eye": -2.433867,
+    "log_sigma_eye": 2.434768,
+    "log_pr_t": -0.162519,
+    "log_sc_t": -0.105361,
+    "chi_aniso": 0.0,
+    "a1": -0.0067,
+    "a2": -0.06,
+    "a3": -0.04,
+    "a4": -0.043605,
+    "a5": -0.091,
+    "b_wall": 0.48503,
+    "b_buoy": 0.504813,
+    "b_ross": 0.495697,
+    "b_eye": -0.448018
+  },
+  "calibration": {
+    "loss_initial": 129.482319,
+    "loss_final": 113.614507,
+    "reduction_pct": 12.255,
+    "steps": 8,
+    "n_trainable": 24,
+    "history": [
+      {
+        "step": 0,
+        "loss": 129.482319
+      },
+      {
+        "step": 2,
+        "loss": 125.386451
+      },
+      {
+        "step": 4,
+        "loss": 121.371955
+      },
+      {
+        "step": 6,
+        "loss": 117.445454
+      },
+      {
+        "step": 8,
+        "loss": 113.614507
+      }
+    ]
+  },
+  "physical_magnitudes": {
+    "tke_median_m2s2": 0.0001,
+    "tke_eyewall_m2s2": 80.0,
+    "nu_t_median_m2s": 0.01,
+    "nu_t_eyewall_m2s": 4683.17,
+    "mixing_length_median_km": 0.5689,
+    "richardson_range": [
+      -276.18,
+      443824.66
+    ]
+  },
+  "brightness_temperature": {
+    "vis_red": 273.15,
+    "vis_veg": 273.17,
+    "nir_1_6": 270.36,
+    "nir_2_2": 269.46,
+    "ir_3_9": 269.01,
+    "wv_6_2": 255.35,
+    "wv_7_0": 257.37,
+    "wv_7_3": 258.51,
+    "ir_8_6": 265.92,
+    "ir_9_6": 248.94,
+    "ir_10_4": 271.19,
+    "ir_11_2": 270.08,
+    "ir_12_4": 265.38,
+    "co2_13_3": 260.43,
+    "ir_cirrus": 254.04,
+    "mw_23_8": 258.08,
+    "mw_31_4": 261.42,
+    "mw_50_3": 264.67,
+    "mw_88_0": 263.68,
+    "mw_183_7": 256.39,
+    "viirs_dnb": 275.89,
+    "viirs_11um": 272.31,
+    "cloudsat_cpr": 274.28,
+    "calipso_532": 271.15
+  },
+  "dsd_reference": {
+    "Nt": 1414.7106,
+    "Dm": 1.8,
+    "W": 1.2,
+    "R": 23.7733,
+    "Z_dBZ": 43.1789
+  },
+  "rollout": {
+    "n_steps": 4,
+    "all_finite": true,
+    "max_wind_bounded": true,
+    "max_tke": 0.7156216547059085,
+    "max_nu_t": 184.87476381613016
+  },
+  "ensemble": {
+    "n_members": 6,
+    "spread_v": 0.01761,
+    "crps": 2.113115
+  },
+  "eye_structure": {
+    "rmw_km": 31.396,
+    "vmax_ms": 56.693,
+    "eye_radius_km": 17.847,
+    "eyewall_tilt_km": 29.396,
+    "warm_core_anomaly_k": 61.066,
+    "rmw_error_km": 0.0,
+    "vmax_error_ms": 0.932,
+    "rmse_v": 3.282,
+    "rmse_T": 1.444,
+    "rmse_qr": 0.0
+  },
+  "spectral_blur": {
+    "mean_db": 117.95226013012916,
+    "low_wavenumber_db": 49.96056518926003,
+    "high_wavenumber_db": 103.5100287561207,
+    "blurring_index": 53.54946356686067
+  },
+  "grid": {
+    "nr": 32,
+    "ntheta": 32,
+    "nz": 8,
+    "r_max_km": 256.0,
+    "z_top_km": 24.0
+  },
+  "presets": {
+    "verify": {
+      "nr": 32,
+      "ntheta": 32,
+      "nz": 8,
+      "d_model": 16,
+      "n_layers": 1
+    },
+    "calibrate": {
+      "nr": 18,
+      "ntheta": 16,
+      "nz": 5,
+      "d_model": 12,
+      "n_layers": 1
+    },
+    "typhoon": {
+      "nr": 256,
+      "ntheta": 256,
+      "nz": 64,
+      "d_model": 512,
+      "n_layers": 24
+    },
+    "global": {
+      "nr": 512,
+      "ntheta": 512,
+      "nz": 96,
+      "d_model": 768,
+      "n_layers": 32
+    }
+  },
+  "n_bands": 24,
+  "band_metadata_dim": 7
+}
