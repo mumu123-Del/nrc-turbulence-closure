@@ -3,13 +3,16 @@ training data and test samples of the folk-branch OMNI-2.  No auxiliary stations
 
     mkdir -p /tmp/folk; for f in data/trainval_inputs results/test_inputs results/test_predictions2; do
         git show origin/folk:omnisat/$f.npz > /tmp/folk/$(basename $f).npz; done
-    python omni3_full.py /tmp/folk
+    python omni3_full.py /tmp/folk                  # train
+    OMNI3_VERIFY=1 python omni3_full.py /tmp/folk   # inference-only check
+(OMNI_DATA must hold obs.npz, e.g. OMNI_DATA=data.)
 """
 import json
 import os
 import sys
 from types import SimpleNamespace
 
+import lightgbm as lgb
 import numpy as np
 import torch
 
@@ -85,15 +88,22 @@ def main(folder):
     for seed in M3.SEEDS:
         torch.manual_seed(seed)
         net = M3.make_net(G, Md)
-        M3.fit_or_load(f"{HERE}/weights/omni3full_{seed}.pt", net, G, Md, tr, seed, 10, 256, 2e-3, f"full-data{seed}")
+        if os.environ.get("OMNI3_VERIFY"):
+            net.load_state_dict(torch.load(f"{HERE}/weights/omni3full_{seed}.pt"))
+        else:
+            M3.fit_or_load(f"{HERE}/weights/omni3full_{seed}.pt", net, G, Md, tr, seed, 10, 256, 2e-3, f"full-data{seed}")
         for t, f in FLAG.items():
             net_t[t] = net_t[t] + M3.predict(net, G, Md, test[t], f) / len(M3.SEEDS)
             net_v[t] = net_v[t] + M3.predict(net, G, Md, va, f) / len(M3.SEEDS)
     # LightGBM: same code as model3.gbm; weights go to their own folder
-    keep, M3.HERE = M3.HERE, f"{HERE}/weights/full_data"
-    os.makedirs(f"{M3.HERE}/weights", exist_ok=True)
-    models = M3.gbm(G, Md)
-    M3.HERE = keep
+    verify = bool(os.environ.get("OMNI3_VERIFY"))  # inference only: saved trees and nets, compare, write nothing
+    if verify:
+        models = [lgb.Booster(model_file=f"{HERE}/weights/full_data/weights/omni3_gbm_{int(q * 100)}.txt") for q in QS]
+    else:
+        keep, M3.HERE = M3.HERE, f"{HERE}/weights/full_data"
+        os.makedirs(f"{M3.HERE}/weights", exist_ok=True)
+        models = M3.gbm(G, Md)
+        M3.HERE = keep
     gbm_v = {t: M3.gbm_predict(models, G, Md, va, f) for t, f in FLAG.items()}
     score = lambda w: sum(c * M.crps((1 - w) * net_v[t] + w * gbm_v[t], yva).mean()
                           for t, c in (("known", 0.75), ("unseen", 0.25)))
@@ -121,6 +131,11 @@ def main(folder):
         dump[f"{t}_omni3_full"] = q
         for g, v in out[t].items():
             print(t, g, v["n"], v["crps"], v["diff_ci"], flush=True)
+    if verify:
+        saved = np.load(f"{HERE}/results/omni3_full_predictions.npz")
+        worst = max(float(np.abs(dump[k] - saved[k]).max()) for k in dump)
+        print("max |re-inferred - committed|", worst, "VERIFIED" if worst < 0.05 else "MISMATCH")
+        return
     np.savez_compressed(f"{HERE}/results/omni3_full_predictions.npz", **dump)
     json.dump(out, open(f"{HERE}/results/omni3_full.json", "w"), indent=1)
 
