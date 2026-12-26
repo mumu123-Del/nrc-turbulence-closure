@@ -27,6 +27,10 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 export default async function Home() {
   const r = JSON.parse(await readFile(path.join(process.cwd(), "data", "results.json"), "utf8")) as Results;
+  const fix = JSON.parse(await readFile(path.join(process.cwd(), "data", "posthoc_unseen.json"), "utf8")) as {
+    crps_fixed: number;
+    crps_omni2: number;
+  };
   const k = r.r2.tracks.known;
   const u = r.r2.tracks.unseen;
   const cards: [string, string, string][] = [
@@ -50,7 +54,7 @@ export default async function Home() {
             {cards.map(([t, v, s]) => (
               <div key={t} className="rounded-xl border border-slate-800 bg-slate-900 p-4">
                 <p className="text-sm text-slate-400">{t}</p>
-                <p className="text-3xl font-bold text-emerald-300">{v}</p>
+                <p className={`text-3xl font-bold ${v.startsWith("+") ? "text-rose-300" : "text-emerald-300"}`}>{v}</p>
                 <p className="text-xs text-slate-500">{s}</p>
               </div>
             ))}
@@ -58,7 +62,14 @@ export default async function Home() {
         </header>
 
         <Section title="检验期评分"><ScoreTables r={r} /></Section>
-        <Section title="预注册假设（包括没成立的）"><Hypotheses r={r} /></Section>
+        <Section title="预注册假设（包括没成立的）">
+          <Hypotheses r={r} />
+          <ul className="list-disc space-y-1 rounded-xl border border-amber-800 bg-amber-950/30 py-3 pl-8 pr-4 text-sm text-amber-100">
+            <li>留出站（从不使用自身观测）上 OMNI-2 仍然<b>不如</b> WN3：{u.all.omni2.crps.toFixed(3)} 对 {u.all.wn3.crps.toFixed(3)}。没有观测锚点时，应直接用 WN3。</li>
+            <li>卫星多波段对气温订正没有带来增益（去掉后已知站反而略好）；气溶胶与 Sentinel/Landsat 的作用不显著。</li>
+            <li>H10 留出站一栏的 0 是实现 bug（周边站误差没有传进订正）。事后按原意修复：CRPS {fix.crps_fixed.toFixed(4)} 对 {fix.crps_omni2.toFixed(4)}，结论不变。</li>
+          </ul>
+        </Section>
         <Section title="逐站预报浏览"><Explorer /></Section>
         <Section title="卫星多波段与三维云高"><Scene3D /></Section>
 

@@ -1,0 +1,10 @@
+known   + 1h n= 7425  CRPS  WN3 0.6710  linear 0.4617  OMNI 0.4581
+known   + 6h n= 7477  CRPS  WN3 0.6596  linear 0.6245  OMNI 0.6019
+known   +12h n= 7499  CRPS  WN3 0.7365  linear 0.7287  OMNI 0.7152
+known   +24h n= 7486  CRPS  WN3 0.7680  linear 0.7527  OMNI 0.7318
+unseen  + 1h n= 2377  CRPS  WN3 0.6828  linear 0.6765  OMNI 0.7244
+unseen  + 6h n= 2408  CRPS  WN3 0.6794  linear 0.6748  OMNI 0.7084
+unseen  +12h n= 2426  CRPS  WN3 0.7562  linear 0.7541  OMNI 0.7903
+unseen  +24h n= 2411  CRPS  WN3 0.7758  linear 0.7737  OMNI 0.8132
+largest difference from committed predictions (deg C): 0.0
+VERIFIED

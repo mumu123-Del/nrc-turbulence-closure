@@ -1,5 +1,7 @@
 # 交接说明：下一轮从哪里接着做
 
+> **气象部分最新一轮（OMNI-2，对比 WeatherNext 3）**：先读 [`omnisat/HANDOFF.md`](../omnisat/HANDOFF.md)。
+
 > **最近一轮做的是天气部分**：请先读 [`weather-sr/HANDOFF.md`](../weather-sr/HANDOFF.md)（站点解码头的资料同化，结果与 gentai 连接状态）。
 > 本文以下内容是湍流闭合研究的交接。
 

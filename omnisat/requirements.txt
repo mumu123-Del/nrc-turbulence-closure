@@ -1,0 +1,9 @@
+numpy
+pandas
+requests
+h5py
+eccodes
+icechunk>=2
+zarr
+rasterio
+torch

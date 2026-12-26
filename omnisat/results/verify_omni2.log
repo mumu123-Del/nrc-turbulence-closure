@@ -1,0 +1,4 @@
+known   n=29887  CRPS  WN3 0.7089  OMNI-2 0.6170
+unseen  n=9622  CRPS  WN3 0.7238  OMNI-2 0.7396
+largest difference from committed predictions (deg C): 0.0
+VERIFIED

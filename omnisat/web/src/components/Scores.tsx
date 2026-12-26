@@ -71,7 +71,10 @@ export function Hypotheses({ r }: { r: Results }) {
   add("H4", "气溶胶有用（对去气溶胶版）", known.all.noaero.full_minus_this_ci!);
   add("H5", "Sentinel-2/Landsat 有用（留出站）", unseen.all.nostatic.full_minus_this_ci!);
   add("H6", "深度模型优于线性订正（已知站）", known.all.linear.full_minus_this_ci!);
-  if (r.dsd) add("H7", "16 波段判雨优于单一 10.3 µm（ΔAUC 取负后判定）", [-r.dsd.auc_difference_ci[1], -r.dsd.auc_difference_ci[0]]);
+  if (r.dsd) {
+    const [lo, hi] = r.dsd.auc_difference_ci;
+    rows.push(["H7", "16 波段判雨优于单一 10.3 µm", lo > 0 ? "成立" : hi < 0 ? "相反（变差）" : "不显著", `ΔAUC 95% CI ${fmt([lo, hi])}`]);
+  }
   for (const [t, name] of TRACKS) {
     add(`H8 ${t === "known" ? "已知" : "留出"}`, `OMNI-2 优于 v1（${name.slice(0, 3)}）`, r.r2.tracks[t].all.ci.omni2_minus_v1);
     add(`H9 ${t === "known" ? "已知" : "留出"}`, "雨滴谱预训练改进图模型", r.r2.tracks[t].all.ci.dsd_minus_graph);
