@@ -39,6 +39,11 @@ export default function App() {
           <b>千禧年问题没有解决。</b>任意光滑大初值的整体正则性仍是开放问题。下面的数学结论都是经典结果，
           新增的部分是机器检查过的形式化。
         </div>
+        <div className="mt-3 rounded-lg border border-slate-700 bg-slate-900 p-4 text-sm text-slate-300">
+          外部动态（本页作者未复核）：Alpöge 与 Buckmaster 于 2026-11-20 声称构造了无外力的有限时间爆破。
+          其 Lean 部分是条件性的，所需数值证书在 11 月下旬尚未公开。如果该结论成立，整体正则性命题为假。
+          详见仓库 docs/ns-status-2026-12.md。本页的定理与该声称不矛盾。
+        </div>
 
         <div className="mt-8 space-y-5">
           {results.map((r) => (

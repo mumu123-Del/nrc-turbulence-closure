@@ -16,6 +16,9 @@
 （这些旧文件此前已验证过，本轮未改动它们）。通过后在 `NS.lean` 加 `import NS.LargeBridge`，再跑一次 `./verify.sh`。
 另外 `Box.lean`、`Calc.lean` 的 import 本轮改为 `NS.Imports`，`PhysEnergy.lean` 也要在这次完整编译中确认。
 
+**方向提醒**：另一会话的审计（[HANDOFF_BRIDGE.md](HANDOFF_BRIDGE.md)、`../docs/ns-status-2026-12.md`）记录了外部的无外力爆破声称
+（未核实、条件性）。投入“大初值整体正则性”之前请先读它。
+
 ## 状态
 已完成：此前的小初值定理（`navierStokes_small`、`feffermanB_small`）；本轮的物理空间唯一性、
 窗口唯一性、续延定理、能量等式、`global_iff_reaches_small`、`feffermanB1_iff`。
