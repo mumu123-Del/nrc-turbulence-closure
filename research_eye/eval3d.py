@@ -67,7 +67,8 @@ def main():
             use = n >= 100
             keep += list(i[use.numpy()])
             for k in names:
-                e = (((P[k] - y) ** 2) * mask[:, None]).sum((1, 2, 3)) / (12 * n + 1e-9)
+                nl = 12 if name == "full" else 4
+                e = (((P[k][:, :nl] - y[:, :nl]) ** 2) * mask[:, None]).sum((1, 2, 3)) / (nl * n + 1e-9)
                 store[k] += e[use].tolist()
         w = (m[:, 0] * ok)[:, None].double()
         for k in names:
@@ -108,11 +109,11 @@ def main():
     per = {k: np.array(v) for k, v in per.items()}
     com = {k: np.array(v) for k, v in com.items()}
     sf, sc = D.sid[keep_full], D.sid[keep_com]
-    res = {"n_test_full": len(sf), "n_test_common": len(sc), "n_storms": int(len(np.unique(sf))), "heights_km": HGT}
-    res["mse_full"] = {k: float(v.mean()) for k, v in per.items()}
+    res = {"gprof_levels_km": HGT[:4], "n_test_full": len(sf), "n_test_common": len(sc), "n_storms": int(len(np.unique(sf))), "heights_km": HGT}
+    res["mse_full"] = {k: float(v.mean()) for k, v in per.items() if not k.startswith("gprof")}
     res["mse_common"] = {k: float(v.mean()) for k, v in com.items()}
-    res["corr_by_level"] = {k: corr(lev[k]).round(4).tolist() for k in names if k != "zero"}
-    res["rmse_by_level"] = {k: np.sqrt((s[:, 3] - 2 * s[:, 5] + s[:, 4]) / s[:, 0]).round(4).tolist() for k, s in lev.items()}
+    res["corr_by_level"] = {k: corr(lev[k][:4 if k.startswith("gprof") else 12]).round(4).tolist() for k in names if k != "zero"}
+    res["rmse_by_level"] = {k: np.sqrt((s[:, 3] - 2 * s[:, 5] + s[:, 4]) / s[:, 0]).round(4).tolist() for k, s in ((k, v[:4 if k.startswith("gprof") else 12]) for k, v in lev.items())}
     res["csi_3km_0.3gm3"] = {k: float(c[0] / max(c.sum(), 1)) for k, c in csi.items()}
     res["H1_irmw_minus_ir"] = block(sf, per["irmw"] - per["ir"])
     res["H2_irmw_minus_gprofcal"] = block(sc, com["irmw"] - com["gprof_cal"])
