@@ -1,4 +1,4 @@
-import Mathlib
+import NS.Imports
 
 /-!
 # Periodic divergence theorem on `[0,T] × [0,1]³`
