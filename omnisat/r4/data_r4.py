@@ -77,9 +77,12 @@ def krige_5var(obs_t, elev, dist, nb, dk, c3d_prob, wn_prev=None, unseen=None, S
         if v_idx == 0:
             for i in range(N):
                 ok = np.isfinite(val_nb[i])
+                w_loc = b * ok
+                mu_loc = (w_loc * np.nan_to_num(val_nb[i])).sum(1) / np.maximum(w_loc.sum(1), 1e-6)
+                anom = np.where(ok, val_nb[i] - mu_loc[:, None], 0.0)
                 A = B * (ok[:, :, None] & ok[:, None]) + eye * np.where(ok, 0.25, 1.0)[:, :, None]
                 w = np.linalg.solve(A, (b * ok)[..., None])[..., 0]
-                out_fields[i, :, 0] = (w * np.nan_to_num(val_nb[i])).sum(1)
+                out_fields[i, :, 0] = mu_loc + (w * anom).sum(1)
                 out_var[i, :, 0] = np.clip(1.0 - (w * b * ok).sum(1), 0.0, 1.0)
         else:
             ok = np.isfinite(val_nb)
@@ -308,7 +311,7 @@ def build_folk_r4(folk_dir="/tmp/folk", out_path=f"{HERE}/data/r4_folk_bundle.np
     m = np.isfinite(obs_t0[tr][:, :S0][:, u, 0])
     print("Train unseen t0 PI-SFO T2m MAE:", round(float(np.abs(obs_t0[tr][:, :S0][:, u, 0][m] - oi_5var[tr][:, u, 0][m]).mean()), 4),
           "Wind10m MAE:", round(float(np.abs(np.nan_to_num(obs_t0[tr][:, :S0][:, u, 2][m]) - oi_5var[tr][:, u, 2][m]).mean()), 4),
-          "Pres MAE:", round(float(np.nanmean(np.abs(obs_t0[tr][:, :S0][:, u, 4] - oi_5var[tr][:, u, 4])[tr][:, u])), 4))
+          "Pres MAE:", round(float(np.nanmean(np.abs(obs_t0[tr][:, :S0][:, u, 4] - oi_5var[tr][:, u, 4]))), 4))
 
 
 if __name__ == "__main__":
