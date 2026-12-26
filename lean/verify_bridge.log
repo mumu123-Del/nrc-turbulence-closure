@@ -1,0 +1,66 @@
+# 2026-12-26 Lean leanprover/lean4:v4.37.0; full 'lake build' of the snapshot at 0e96044: Build completed successfully (18495 jobs)
+## Check.lean (pre-existing theorems)
+'NS.paired_sq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.nonlinear_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.galerkin_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.global_solution' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.weighted_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.gevrey_apriori' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.uniqueness' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.global_regularity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.weighted_apriori' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.classical_of_coeff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.navierStokes_small' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.navierStokes_large_viscosity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.feffermanB_small' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.uniqueness_on' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.uniqueness_physical' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.pressure_gradient_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.navierStokes_small_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.continuation' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.uniqueness_window' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.energy_identity_classical' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.global_reaches_small' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.global_iff_reaches_small' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.feffermanB1_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.Phys.box_div' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.Phys.div_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.Phys.energy_ineq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.stability_L2' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.same_data_L2' depends on axioms: [propext, Classical.choice, Quot.sound]
+## CheckBridge.lean
+'NS.Bridge.solution_of_B' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.Bridge.not_feffermanB1_of_torus_breakdown' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.Bridge.not_torus_breakdown_of_feffermanB1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.Bridge.no_solution_imp_large' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.Bridge.stays_large' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.Bridge.breakdown_datum_large' depends on axioms: [propext, Classical.choice, Quot.sound]
+NS.Bridge.not_feffermanB1_of_torus_breakdown : Breakdown.BreakdownOnTorus → ¬NS.FeffermanB1
+NS.Bridge.no_solution_imp_large : ∀ (ν : ℝ),
+  0 < ν →
+    ∀ (u0 : NS.R3 → NS.R3),
+      NS.SmoothDatum1 u0 → (¬∃ u P, NS.IsSolution1 ν u0 u P) → ν ≤ 47 / 125 * NS.critNorm (NS.v2pi u0)
+NS.Bridge.stays_large : ∀ (ν : ℝ),
+  0 < ν →
+    ∀ (u0 : NS.R3 → NS.R3),
+      NS.SmoothDatum1 u0 →
+        (¬∃ u P, NS.IsSolution1 ν u0 u P) →
+          ∀ (u : ℝ → NS.R3 → NS.R3) (P : ℝ → NS.R3 → ℝ) (τ : ℝ),
+            NS.IsSolutionOn ν (NS.v2pi u0) u P τ → ∀ (T : ℝ), 0 ≤ T → T < τ → ν ≤ 47 / 125 * NS.critNorm (u T)
+NS.Bridge.breakdown_datum_large : Breakdown.BreakdownOnTorus →
+  ∀ (ν : ℝ),
+    0 < ν → ∃ u0, NS.SmoothDatum1 u0 ∧ (¬∃ u P, NS.IsSolution1 ν u0 u P) ∧ ν ≤ 47 / 125 * NS.critNorm (NS.v2pi u0)
+def NS.FeffermanB1 : Prop :=
+∀ (ν : ℝ), 0 < ν → ∀ (u0 : NS.R3 → NS.R3), NS.SmoothDatum1 u0 → ∃ u P, NS.IsSolution1 ν u0 u P
+def Breakdown.BreakdownOnTorus : Prop :=
+∀ ν > 0,
+  ∃ u₀,
+    ContDiff ℝ (↑⊤) u₀ ∧
+      (∀ (i : Fin 3) (x : Breakdown.Space), u₀ (x + Breakdown.unitVector i) = u₀ x) ∧
+        (∀ (x : Breakdown.Space), Breakdown.divergenceAt u₀ x = 0) ∧
+          ¬∃ u p,
+              Breakdown.IsSmoothSolution ν u₀ u p ∧
+                ∀ t ≥ 0, ∀ (i : Fin 3) (x : Breakdown.Space), u t (x + Breakdown.unitVector i) = u t x
+## forbidden constructs in Bridge.lean (sorry/axiom/native_decide):
+none
+all 8 definitions identical

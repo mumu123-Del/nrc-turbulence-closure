@@ -1,5 +1,7 @@
 # 无反射级串闭合（NRC）
 
+> **Navier–Stokes 现状审计（2026-12）**：整体正则性**未在此解决**；外部有一项尚未核实的无外力爆破声称。见 [docs/ns-status-2026-12.md](docs/ns-status-2026-12.md)。
+
 > **Lean（三维 NS）**：任意大小初值的经典解唯一；‖u₀‖₋₁ < (125/47)ν 时整体存在且光滑；Clay 命题 (B) 被机器证明等价于一个有限时间命题（`feffermanB1_iff`）。另有任意振幅 ABC 流整体解与后验误差界（[lean/LARGE.md](lean/LARGE.md)）。**千禧年问题未解决**。见 [lean/README.md](lean/README.md)，交接见 [lean/HANDOFF.md](lean/HANDOFF.md)。
 
 > **satfusion（多星三维大气重构）**：见 [satfusion/README.md](satfusion/README.md)，交接见 [satfusion/HANDOFF.md](satfusion/HANDOFF.md)。
