@@ -34,3 +34,10 @@ export PATH=$HOME/.elan/bin:$PATH && cd lean && ./verify.sh
 - 含 `Complex.exp` 的 `ec`、含 `sqrt` 的 `klen` 参与合一会让 `whnf` 超时：抽象成通用引理，或
   `attribute [local irreducible]`，并给 `summable_mul_of_summable_norm` 等显式传 `f g`。
 - `open Set Finset` 同开时 `Ici`、`univ` 有歧义；`prod_le_prod` 的带非负假设版本叫 `prod_le_prod₀`。
+
+## 并行会话（合并时注意）
+同一分支上另一会话用能量法独立做了周期 1 的 `L²` 稳定性（`Box.lean`、`Calc.lean`、`Stab.lean`、
+`PhysEnergy.lean`，命名空间 `NS.Phys`）。本会话复核（提交 5542dcf）：`lake build NS.PhysEnergy` 通过，
+`NS.stability_L2`、`NS.same_data_L2` 只依赖三条标准公理。这些文件尚未被 `NS.lean` 导入，
+`verify.log` 不覆盖它们。它与 `uniqueness_physical` 可互为交叉验证；下一轮应合并进 `NS.lean` 与 `Check.lean`，
+不要重复做第三遍。
