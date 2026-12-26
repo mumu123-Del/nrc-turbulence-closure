@@ -188,38 +188,13 @@ theorem div_le_res (hp : p ∈ S3) (hν : 0 ≤ ν)
 
 end Point
 
-theorem residual_ineq {ν : ℝ} (hν : 0 ≤ ν)
+theorem residual_ineq_explicit {ν : ℝ} (hν : 0 ≤ ν)
     {u v : ℝ → (Fin 3 → ℝ) → (Fin 3 → ℝ)} {P Q : ℝ → (Fin 3 → ℝ) → ℝ}
-    (hu : Sol1 ν u P) (hv : Approx1 v Q) {T : ℝ} (hT : 0 < T) :
-    ∃ K : ℝ, 0 ≤ K ∧
-      Real.exp (-2 * (K + 1/2) * T) * (∫ x in Icc (0 : Fin 3 → ℝ) 1, sq3 (Wf (Ac u) (Ac v)) (T, x))
-        ≤ (∫ x in Icc (0 : Fin 3 → ℝ) 1, sq3 (Wf (Ac u) (Ac v)) (0, x))
-          + ∫ z in Icc (0 : Fin 4 → ℝ) (bx T), sq3 (Res (Ac v) (Pc Q) ν) (toPL z) := by
-  -- the constant `K`
-  have hDc : ∀ i j : Fin 3, ContinuousOn (Ds j (Ac v i)) S3 := fun i j =>
-    (smD (m := 0) (hv.cdA i) (by norm_num) _).continuousOn
-  have hsub : Icc (0 : ℝ) T ×ˢ Icc (0 : Fin 3 → ℝ) 1 ⊆ S3 := fun p hp => mem_S3.2 hp.1.1
-  have hc : ContinuousOn (fun p => ∑ i : Fin 3, ∑ j : Fin 3, |Ds j (Ac v i) p|)
-      (Icc (0 : ℝ) T ×ˢ Icc (0 : Fin 3 → ℝ) 1) :=
-    continuousOn_finsetSum _ fun i _ => continuousOn_finsetSum _ fun j _ =>
-      ((hDc i j).mono hsub).abs
-  obtain ⟨M, hM⟩ := (isCompact_Icc.prod isCompact_Icc).exists_bound_of_continuousOn hc
-  refine ⟨3 * max M 0, mul_nonneg (by norm_num) (le_max_right _ _), ?_⟩
-  have hMK : ∀ p ∈ Icc (0 : ℝ) T ×ˢ Icc (0 : Fin 3 → ℝ) 1, ∀ i j,
-      |Ds j (Ac v i) p| ≤ 3 * max M 0 / 3 := by
-    intro p hp i j
-    have h1 : |Ds j (Ac v i) p| ≤ ∑ j' : Fin 3, |Ds j' (Ac v i) p| :=
-      Finset.single_le_sum (f := fun j' => |Ds j' (Ac v i) p|) (fun _ _ => abs_nonneg _)
-        (Finset.mem_univ j)
-    have h2 : ∑ j' : Fin 3, |Ds j' (Ac v i) p| ≤
-        ∑ i' : Fin 3, ∑ j' : Fin 3, |Ds j' (Ac v i') p| :=
-      Finset.single_le_sum (f := fun i' => ∑ j' : Fin 3, |Ds j' (Ac v i') p|)
-        (fun _ _ => Finset.sum_nonneg fun _ _ => abs_nonneg _) (Finset.mem_univ i)
-    have h3 := (Real.le_norm_self _).trans (hM p hp)
-    have h4 : M ≤ max M 0 := le_max_left _ _
-    linarith
-  have hK0 : 0 ≤ 3 * max M 0 := mul_nonneg (by norm_num) (le_max_right _ _)
-  generalize 3 * max M 0 = K at hMK hK0 ⊢
+    (hu : Sol1 ν u P) (hv : Approx1 v Q) {T : ℝ} (hT : 0 < T) {K : ℝ} (hK0 : 0 ≤ K)
+    (hMK : ∀ p ∈ Icc (0 : ℝ) T ×ˢ Icc (0 : Fin 3 → ℝ) 1, ∀ i j, |Ds j (Ac v i) p| ≤ K / 3) :
+    Real.exp (-2 * (K + 1/2) * T) * (∫ x in Icc (0 : Fin 3 → ℝ) 1, sq3 (Wf (Ac u) (Ac v)) (T, x))
+      ≤ (∫ x in Icc (0 : Fin 3 → ℝ) 1, sq3 (Wf (Ac u) (Ac v)) (0, x))
+        + ∫ z in Icc (0 : Fin 4 → ℝ) (bx T), sq3 (Res (Ac v) (Pc Q) ν) (toPL z) := by
   have cdA := hu.cdA
   have cdB := hv.cdA
   have cdP := hu.cdP
@@ -302,6 +277,36 @@ theorem residual_ineq {ν : ℝ} (hν : 0 ≤ ν)
   rw [hb, e1, e0] at hle
   linarith
 
+theorem residual_ineq {ν : ℝ} (hν : 0 ≤ ν)
+    {u v : ℝ → (Fin 3 → ℝ) → (Fin 3 → ℝ)} {P Q : ℝ → (Fin 3 → ℝ) → ℝ}
+    (hu : Sol1 ν u P) (hv : Approx1 v Q) {T : ℝ} (hT : 0 < T) :
+    ∃ K : ℝ, 0 ≤ K ∧
+      Real.exp (-2 * (K + 1/2) * T) * (∫ x in Icc (0 : Fin 3 → ℝ) 1, sq3 (Wf (Ac u) (Ac v)) (T, x))
+        ≤ (∫ x in Icc (0 : Fin 3 → ℝ) 1, sq3 (Wf (Ac u) (Ac v)) (0, x))
+          + ∫ z in Icc (0 : Fin 4 → ℝ) (bx T), sq3 (Res (Ac v) (Pc Q) ν) (toPL z) := by
+  -- the constant `K`
+  have hDc : ∀ i j : Fin 3, ContinuousOn (Ds j (Ac v i)) S3 := fun i j =>
+    (smD (m := 0) (hv.cdA i) (by norm_num) _).continuousOn
+  have hsub : Icc (0 : ℝ) T ×ˢ Icc (0 : Fin 3 → ℝ) 1 ⊆ S3 := fun p hp => mem_S3.2 hp.1.1
+  have hc : ContinuousOn (fun p => ∑ i : Fin 3, ∑ j : Fin 3, |Ds j (Ac v i) p|)
+      (Icc (0 : ℝ) T ×ˢ Icc (0 : Fin 3 → ℝ) 1) :=
+    continuousOn_finsetSum _ fun i _ => continuousOn_finsetSum _ fun j _ =>
+      ((hDc i j).mono hsub).abs
+  obtain ⟨M, hM⟩ := (isCompact_Icc.prod isCompact_Icc).exists_bound_of_continuousOn hc
+  refine ⟨3 * max M 0, mul_nonneg (by norm_num) (le_max_right _ _),
+    residual_ineq_explicit hν hu hv hT (mul_nonneg (by norm_num) (le_max_right _ _)) ?_⟩
+  intro p hp i j
+  have h1 : |Ds j (Ac v i) p| ≤ ∑ j' : Fin 3, |Ds j' (Ac v i) p| :=
+    Finset.single_le_sum (f := fun j' => |Ds j' (Ac v i) p|) (fun _ _ => abs_nonneg _)
+      (Finset.mem_univ j)
+  have h2 : ∑ j' : Fin 3, |Ds j' (Ac v i) p| ≤
+      ∑ i' : Fin 3, ∑ j' : Fin 3, |Ds j' (Ac v i') p| :=
+    Finset.single_le_sum (f := fun i' => ∑ j' : Fin 3, |Ds j' (Ac v i') p|)
+      (fun _ _ => Finset.sum_nonneg fun _ _ => abs_nonneg _) (Finset.mem_univ i)
+  have h3 := (Real.le_norm_self _).trans (hM p hp)
+  have h4 : M ≤ max M 0 := le_max_left _ _
+  linarith
+
 /-- **A posteriori error bound** in terms of sums of squares. -/
 theorem aposteriori_L2 {ν : ℝ} (hν : 0 ≤ ν)
     {u v : ℝ → (Fin 3 → ℝ) → (Fin 3 → ℝ)} {P Q : ℝ → (Fin 3 → ℝ) → ℝ}
@@ -316,5 +321,23 @@ theorem aposteriori_L2 {ν : ℝ} (hν : 0 ≤ ν)
   have e : ∀ t x, sq3 (Wf (Ac u) (Ac v)) (t, x) = ∑ i : Fin 3, (u t x i - v t x i) ^ 2 :=
     fun t x => by simp only [sq3, Wf, Ac, Fin.sum_univ_three]; ring
   simpa only [e] using h
+
+/-- **A posteriori error bound with an explicit constant**: it suffices that
+`|∂ⱼvᵢ| ≤ K/3` on `[0,T] × [0,1]³`.  All quantities on the right involve only `v`, `Q` and `u(0)`. -/
+theorem aposteriori_L2_explicit {ν : ℝ} (hν : 0 ≤ ν)
+    {u v : ℝ → (Fin 3 → ℝ) → (Fin 3 → ℝ)} {P Q : ℝ → (Fin 3 → ℝ) → ℝ}
+    (hu : Sol1 ν u P) (hv : Approx1 v Q) {T : ℝ} (hT : 0 < T) {K : ℝ} (hK0 : 0 ≤ K)
+    (hMK : ∀ p ∈ Icc (0 : ℝ) T ×ˢ Icc (0 : Fin 3 → ℝ) 1, ∀ i j, |Ds j (Ac v i) p| ≤ K / 3) :
+    (∫ x in Icc (0 : Fin 3 → ℝ) 1, ∑ i : Fin 3, (u T x i - v T x i) ^ 2)
+      ≤ Real.exp ((2 * K + 1) * T)
+        * ((∫ x in Icc (0 : Fin 3 → ℝ) 1, ∑ i : Fin 3, (u 0 x i - v 0 x i) ^ 2)
+          + ∫ z in Icc (0 : Fin 4 → ℝ) (bx T), sq3 (Res (Ac v) (Pc Q) ν) (toPL z)) := by
+  have h := residual_ineq_explicit hν hu hv hT hK0 hMK
+  have e : ∀ t x, sq3 (Wf (Ac u) (Ac v)) (t, x) = ∑ i : Fin 3, (u t x i - v t x i) ^ 2 :=
+    fun t x => by simp only [sq3, Wf, Ac, Fin.sum_univ_three]; ring
+  simp only [e] at h
+  have m := mul_le_mul_of_nonneg_left h (Real.exp_pos ((2 * K + 1) * T)).le
+  rwa [← mul_assoc, ← Real.exp_add, show (2 * K + 1) * T + -2 * (K + 1/2) * T = 0 by ring,
+    Real.exp_zero, one_mul] at m
 
 end NS.Phys

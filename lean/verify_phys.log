@@ -31,3 +31,19 @@ NS.Phys.abc_global : ∀ (ν A B C : ℝ), ∃ u P, NS.Phys.Sol1 ν u P ∧ u 0 
                     (∫ (x : Fin 3 → ℝ) in Set.Icc 0 1, ∑ i, (u 0 x i - v 0 x i) ^ 2) +
                       ∫ (z : Fin 4 → ℝ) in Set.Icc 0 (NS.Phys.bx T),
                         NS.Phys.sq3 (NS.Phys.Res (NS.Phys.Ac v) (NS.Phys.Pc Q) ν) (NS.Phys.toPL z)
+'NS.Phys.aposteriori_L2_explicit' depends on axioms: [propext, Classical.choice, Quot.sound]
+@NS.Phys.aposteriori_L2_explicit : ∀ {ν : ℝ},
+  0 ≤ ν →
+    ∀ {u v : ℝ → (Fin 3 → ℝ) → Fin 3 → ℝ} {P Q : ℝ → (Fin 3 → ℝ) → ℝ},
+      NS.Phys.Sol1 ν u P →
+        NS.Phys.Approx1 v Q →
+          ∀ {T : ℝ},
+            0 < T →
+              ∀ {K : ℝ},
+                0 ≤ K →
+                  (∀ p ∈ Set.Icc 0 T ×ˢ Set.Icc 0 1, ∀ (i j : Fin 3), |NS.Phys.Ds j (NS.Phys.Ac v i) p| ≤ K / 3) →
+                    ∫ (x : Fin 3 → ℝ) in Set.Icc 0 1, ∑ i, (u T x i - v T x i) ^ 2 ≤
+                      Real.exp ((2 * K + 1) * T) *
+                        ((∫ (x : Fin 3 → ℝ) in Set.Icc 0 1, ∑ i, (u 0 x i - v 0 x i) ^ 2) +
+                          ∫ (z : Fin 4 → ℝ) in Set.Icc 0 (NS.Phys.bx T),
+                            NS.Phys.sq3 (NS.Phys.Res (NS.Phys.Ac v) (NS.Phys.Pc Q) ν) (NS.Phys.toPL z))

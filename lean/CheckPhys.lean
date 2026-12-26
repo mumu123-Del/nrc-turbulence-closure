@@ -11,3 +11,5 @@ import NS.Residual
 #check @NS.Phys.classical_unique1
 #check @NS.Phys.beltrami_unique
 #check @NS.Phys.aposteriori_L2
+#print axioms NS.Phys.aposteriori_L2_explicit
+#check @NS.Phys.aposteriori_L2_explicit
