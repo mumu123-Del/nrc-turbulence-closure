@@ -1,0 +1,2 @@
+'NS.feffermanB1_curlEigen' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.feffermanB1_abc' depends on axioms: [propext, Classical.choice, Quot.sound]

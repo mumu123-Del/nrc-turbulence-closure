@@ -28,6 +28,12 @@ R = ∂ₜv + (v·∇)v − νΔv + ∇Q。则对 T > 0 有 K ≥ 0（只依赖 
 - `aposteriori_L2_explicit`：显式版本。只要在 [0,T]×[0,1]³ 上 |∂ⱼvᵢ| ≤ K/3，就有
   ‖u(T)−v(T)‖² ≤ e^{(2K+1)T}(‖u(0)−v(0)‖² + ∫∫|R|²)。常数很粗（指数增长），长时间区间上界会很差。
 
+## 桥接到 `IsSolution1`（`NS/LargeBridge.lean`）
+`feffermanB1_curlEigen`、`feffermanB1_abc`：命题 (B)（周期 1）对这类初值成立。
+检查方式：`python3 stub_bridge_check.py && lake env lean BridgeStubCheck.lean`，即把 `R3`、`pd`、`SmoothDatum1`、
+`IsSolution1` 从源文件逐字抽出后编译（日志 `verify_bridge_stub.log`）。**尚未**在完整傅里叶链上直接编译
+（2 GB 机器太慢）。下一轮请运行 `lake build NS.LargeBridge`，通过后在 `NS.lean` 中加入 import。
+
 ## 下一步
 1. 后验**存在**定理（仍是交接清单第 1 项）：需要对扰动方程 w = u − v 重做 Galerkin 构造。
 2. 改进常数（用应变张量的最大特征值代替 |∂ⱼvᵢ| 的上界）。
