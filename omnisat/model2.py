@@ -113,6 +113,7 @@ def main():
     base = D.x.shape[-1] - NT - NA
     variants = {"v2net": D, "v2net_noterrain": drop(D, slice(base, base + NT)),
                 "v2net_noadv": drop(D, slice(base + NT, None))}
+    np.savez_compressed(f"{HERE}/results/v2_extra_inputs.npz", extra=D.x[D.split == "test"][..., base:])
     va = D.index("val", seen_only=True)              # unseen stations' labels are never used, also not here
     yv = D.y[va[:, 0], va[:, 1], va[:, 2]]
     preds = {t: {} for t in FLAG}
