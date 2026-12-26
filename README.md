@@ -1,6 +1,6 @@
 # 无反射级串闭合（NRC）
 
-> **Lean（三维 NS）**：‖u₀‖₋₁ < (125/47)ν 时整体存在唯一，且物理空间经典解 (u,p) 光滑，含 Clay 命题 (B) 的小初值特例（**千禧年问题未解决**），见 [lean/README.md](lean/README.md)，交接见 [lean/HANDOFF.md](lean/HANDOFF.md)。
+> **Lean（三维 NS）**：任意大小初值的经典解唯一；‖u₀‖₋₁ < (125/47)ν 时整体存在且光滑；Clay 命题 (B) 被机器证明等价于一个有限时间命题（`feffermanB1_iff`）。**千禧年问题未解决**。见 [lean/README.md](lean/README.md)，交接见 [lean/HANDOFF.md](lean/HANDOFF.md)。
 
 > **satfusion（多星三维大气重构）**：见 [satfusion/README.md](satfusion/README.md)，交接见 [satfusion/HANDOFF.md](satfusion/HANDOFF.md)。
 

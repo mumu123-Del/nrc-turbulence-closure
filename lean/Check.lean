@@ -25,3 +25,14 @@ import NS
 #print axioms NS.navierStokes_small_unique
 #check @NS.uniqueness_physical
 #check @NS.navierStokes_small_unique
+#print axioms NS.continuation
+#print axioms NS.uniqueness_window
+#print axioms NS.energy_identity_classical
+#print axioms NS.global_reaches_small
+#print axioms NS.global_iff_reaches_small
+#print axioms NS.feffermanB1_iff
+#print NS.IsSolutionOn
+#print NS.ReachesSmall
+#check @NS.continuation
+#check @NS.global_iff_reaches_small
+#check @NS.feffermanB1_iff
