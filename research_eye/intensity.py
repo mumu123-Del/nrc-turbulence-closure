@@ -25,6 +25,11 @@ def track_features(D):
 
 
 def aod_features(D):
+    cache = f"{HERE}/data/aod_features.npz"
+    if os.path.exists(cache):
+        c = np.load(cache)
+        if np.array_equal(c["name"], D.name):
+            return c["f"]
     F = np.full((len(D.name), 16), np.nan, np.float32)
     glat, glon = 89.5 - np.arange(180), 0.5 + np.arange(360)
     for i, n in enumerate(D.name):
@@ -43,6 +48,7 @@ def aod_features(D):
         poleward = dy * np.sign(lat) > 0
         areas = [r < 3, ring, ring & ahead, ring & ~ahead, ring & poleward, ring & ~poleward, ring & (dx > 0), ring & (dx < 0)]
         F[i] = [a[c][s].mean() for c in (0, 1) for s in areas]
+    np.savez_compressed(cache, f=F, name=D.name)
     return F
 
 

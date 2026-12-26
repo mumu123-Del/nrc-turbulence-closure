@@ -1,0 +1,32 @@
+ir 0 train 2546 val 316 565368
+ep 0 train 0.04115 val 0.01830 t 26s
+ep 1 train 0.01671 val 0.01367 t 52s
+ep 2 train 0.01495 val 0.01225 t 78s
+ep 3 train 0.01451 val 0.01195 t 104s
+ep 4 train 0.01423 val 0.01165 t 129s
+ep 5 train 0.01408 val 0.01162 t 155s
+ep 6 train 0.01395 val 0.01177 t 181s
+ep 7 train 0.01394 val 0.01180 t 207s
+ep 8 train 0.01378 val 0.01155 t 232s
+ep 9 train 0.01381 val 0.01158 t 256s
+ep 10 train 0.01366 val 0.01154 t 279s
+ep 11 train 0.01357 val 0.01168 t 303s
+ep 12 train 0.01354 val 0.01127 t 326s
+ep 13 train 0.01341 val 0.01134 t 349s
+ep 14 train 0.01338 val 0.01143 t 372s
+ep 15 train 0.01328 val 0.01143 t 396s
+ep 16 train 0.01321 val 0.01119 t 419s
+ep 17 train 0.01303 val 0.01149 t 443s
+ep 18 train 0.01308 val 0.01114 t 466s
+ep 19 train 0.01304 val 0.01101 t 489s
+ep 20 train 0.01296 val 0.01101 t 512s
+ep 21 train 0.01287 val 0.01123 t 536s
+ep 22 train 0.01278 val 0.01098 t 560s
+ep 23 train 0.01289 val 0.01117 t 584s
+ep 24 train 0.01265 val 0.01098 t 607s
+ep 25 train 0.01263 val 0.01097 t 632s
+ep 26 train 0.01251 val 0.01091 t 656s
+ep 27 train 0.01249 val 0.01092 t 680s
+ep 28 train 0.01247 val 0.01087 t 704s
+ep 29 train 0.01238 val 0.01093 t 727s
+BEST ir 0 0.010874339768403693

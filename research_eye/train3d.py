@@ -15,7 +15,7 @@ def loss_terms(p, t, m):
 
 
 def main(variant, seed, epochs=24, minutes=12.0):
-    torch.set_num_threads(2)
+    torch.set_num_threads(int(os.environ.get("THREADS", 2)))
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
     D = Data()
@@ -44,7 +44,7 @@ def main(variant, seed, epochs=24, minutes=12.0):
             loss.backward()
             opt.step()
             sch.step()
-            tot += float(L[0])
+            tot += float(L[0].detach())
         net.eval()
         with torch.no_grad():
             s, n = 0, 0
