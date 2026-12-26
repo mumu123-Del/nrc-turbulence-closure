@@ -41,7 +41,14 @@ from .spectral_stack import BAND_STACK
 class SyntheticStorm:
     """Analytic typhoon with a full evolution scenario."""
 
-    def __init__(self, cfg: NRCConfig, seed: int = 3, lat_deg: float = 18.0):
+    def __init__(self, cfg: NRCConfig, seed: int = 3, lat_deg: float = 18.0,
+                 vmax_scale: float = 1.0, rmw_scale: float = 1.0,
+                 phase: float = 0.0, aerosol_scale: float = 1.0):
+        # storm-to-storm variability (defaults reproduce the reference storm)
+        self.vmax_scale = vmax_scale
+        self.rmw_scale = rmw_scale
+        self.phase = phase
+        self.aerosol_scale = aerosol_scale
         self.cfg = cfg
         self.rng = RNG(seed)
         self.lat = lat_deg
@@ -73,6 +80,8 @@ class SyntheticStorm:
         frac = t_index / max(n_frames - 1, 1)
         vmax = 38.0 + 22.0 * np.sin(np.pi * min(frac * 1.2, 1.0))     # m/s
         rmw = 46.0 - 14.0 * np.clip(frac * 2.2, 0.0, 1.0) + 16.0 * np.clip(frac - 0.55, 0.0, 1.0) * 2.0
+        vmax = vmax * self.vmax_scale
+        rmw = rmw * self.rmw_scale
         rmw_outer = rmw * 2.1
         outer_amp = np.clip((frac - 0.5) * 2.4, 0.0, 1.0)
         eye_radius = rmw * 0.42
@@ -85,7 +94,7 @@ class SyntheticStorm:
         height_decay = 1.0 - 0.55 * (Z / self.cfg.grid.z_top_km) ** 1.3
         vt = vmax * (inner + outer) * height_decay
         # azimuthal wavenumber-1 asymmetry (shear / vortex Rossby waves)
-        asym = 0.14 * vt * np.cos(TH - 0.7 + 0.9 * frac * 2 * np.pi)
+        asym = 0.14 * vt * np.cos(TH - 0.7 - self.phase + 0.9 * frac * 2 * np.pi)
         vt = vt + asym
 
         # ---------------- boundary-layer inflow and eyewall updraft -------
@@ -165,7 +174,7 @@ class SyntheticStorm:
         plume = np.exp(-(ang / 0.9) ** 2) * np.exp(-((R - 180.0) / 90.0) ** 2)
         washout = np.exp(-R / 260.0)
         base = 0.25 + 0.75 * np.clip(plume - washout * 0.15, 0.0, 1.0)
-        return np.clip(base * (1.0 - 0.25 * np.clip(Z / 24.0, 0.0, 1.0)), 0.0, 1.0)
+        return np.clip(self.aerosol_scale * base * (1.0 - 0.25 * np.clip(Z / 24.0, 0.0, 1.0)), 0.0, 1.0)
 
     def aerosol_state(self):
         """Fine / coarse lognormal aerosol modes and CCN."""

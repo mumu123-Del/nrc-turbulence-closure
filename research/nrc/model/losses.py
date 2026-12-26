@@ -54,9 +54,10 @@ def spectral_loss(pred, true, axis: int = 1) -> float:
     """
     sp = to_numpy(azimuthal_power(pred, axis=axis))
     st = to_numpy(azimuthal_power(true, axis=axis))
-    sp = np.maximum(sp, 1e-30)
-    st = np.maximum(st, 1e-30)
-    return float(np.mean((np.log10(sp) - np.log10(st)) ** 2))
+    # noise floor relative to the truth's total power: empty wavenumber bins
+    # would otherwise compare rounding noise on a log scale and dominate the loss
+    floor = max(1e-6 * float(np.sum(st)), 1e-12)
+    return float(np.mean((np.log10(sp + floor) - np.log10(st + floor)) ** 2))
 
 
 def gradient_loss(pred, true) -> float:
@@ -95,6 +96,8 @@ def nrc_loss(model, closure, window, out, weights: Dict[str, float] | None = Non
     cur = window["current"]
     nxt = window["next"]
     obs = window["obs"]
+    # the forecast is valid at t+1, so observation terms use the t+1 observations
+    obs_next = window["obs_next"]
     pred = out["pred_state"]
 
     terms: Dict[str, float] = {}
@@ -133,9 +136,9 @@ def nrc_loss(model, closure, window, out, weights: Dict[str, float] | None = Non
 
     # ---- microphysics (DSD moments, log space) ------------------------
     dm_p = to_numpy(pred["dsd_dm"])
-    dm_t = to_numpy(obs["dsd_dm"])
+    dm_t = to_numpy(obs_next["dsd_dm"])
     terms["dsd"] = _mse(np.log10(np.maximum(dm_p, 0.1)), np.log10(np.maximum(dm_t, 0.1)))
-    aer = obs["aerosol"]
+    aer = obs_next["aerosol"]
     # aerosol information retention: the microphysics token must be able to
     # decode the observed CCN (Twomey effect: CCN controls Dm, so a token that
     # cannot represent CCN cannot represent the microphysics either)
@@ -145,7 +148,7 @@ def nrc_loss(model, closure, window, out, weights: Dict[str, float] | None = Non
     terms["aerosol"] = float((probe - np.log10(max(ccn_t, 1.0))) ** 2)
 
     # ---- radiance consistency ----------------------------------------
-    rad = radiance_consistency(model, pred, obs, to_numpy(cur["p"]))
+    rad = radiance_consistency(model, pred, obs_next, to_numpy(cur["p"]))
     terms["radiance"] = float(np.mean(list(rad.values())))
     terms["radiance_by_band"] = rad            # diagnostic, not weighted
 

@@ -2,10 +2,10 @@
   "framework": "NRC - Neural Residual-turbulence Closure",
   "preset": "verify + calibrate",
   "backend": "numpy (CPU verification backend)",
-  "timestamp": "2026-12-26T01:37:07",
-  "runtime_seconds": 28.22,
-  "n_checks": 31,
-  "n_passed": 31,
+  "timestamp": "2026-12-26T03:43:15",
+  "runtime_seconds": 28.8,
+  "n_checks": 36,
+  "n_passed": 36,
   "n_failed": 0,
   "all_passed": true,
   "checks": [
@@ -102,7 +102,7 @@
       "category": "radiance",
       "passed": true,
       "expected": "relative error < 1e-10",
-      "observed": "0.00e+00",
+      "observed": "8.59e-16",
       "detail": "the inverse problem is well posed and gradients are exact"
     },
     {
@@ -206,7 +206,7 @@
       "category": "model",
       "passed": true,
       "expected": "finite, wind < 200 m/s after 4 steps",
-      "observed": "max|u|=True, max k=0.72, max nu_t=185",
+      "observed": "wind_bounded=True, max k=0.73, max nu_t=191",
       "detail": ""
     },
     {
@@ -222,7 +222,7 @@
       "category": "model",
       "passed": true,
       "expected": "0 < CRPS < inf",
-      "observed": "2.1131",
+      "observed": "2.0839",
       "detail": ""
     },
     {
@@ -238,7 +238,7 @@
       "category": "learning",
       "passed": true,
       "expected": "loss_final < loss_initial",
-      "observed": "129.482 -> 113.615 (-12.3%) in 18.9s",
+      "observed": "7.392 -> 7.319 (-1.0%) in 19.0s",
       "detail": ""
     },
     {
@@ -246,7 +246,7 @@
       "category": "learning",
       "passed": true,
       "expected": "decreasing",
-      "observed": "[129.482, 125.386, 121.372, 117.445, 113.615]",
+      "observed": "[7.392, 7.353, 7.335, 7.325, 7.319]",
       "detail": ""
     },
     {
@@ -256,55 +256,95 @@
       "expected": "all closure coefficients finite",
       "observed": "n_bad=0",
       "detail": ""
+    },
+    {
+      "name": "merged file equals the average of the members",
+      "category": "weights",
+      "passed": true,
+      "expected": "max difference < 1e-6",
+      "observed": "0.0e+00",
+      "detail": ""
+    },
+    {
+      "name": "backpropagation matches finite differences",
+      "category": "weights",
+      "passed": true,
+      "expected": "< 1e-6",
+      "observed": "1.3e-10",
+      "detail": ""
+    },
+    {
+      "name": "beats persistence on an unseen storm (all variables)",
+      "category": "weights",
+      "passed": true,
+      "expected": "RMSE / persistence RMSE < 0.5",
+      "observed": "worst v = 0.166",
+      "detail": ""
+    },
+    {
+      "name": "spectral loss ignores rounding noise",
+      "category": "loss",
+      "passed": true,
+      "expected": "< 1e-3",
+      "observed": "7.4e-21",
+      "detail": ""
+    },
+    {
+      "name": "CCN reaches the microphysics encoder",
+      "category": "model",
+      "passed": true,
+      "expected": "change > 0",
+      "observed": "6.08e-01",
+      "detail": ""
     }
   ],
   "closure_coefficients": {
-    "log_c_mu0": -2.928329,
-    "log_c_mu1": 0.989899,
-    "log_c_eps": -1.285914,
-    "log_c_b": -0.362687,
-    "log_c_f": -2.105143,
-    "log_c_eye": -2.433867,
-    "log_sigma_eye": 2.434768,
+    "log_c_mu0": -2.931488,
+    "log_c_mu1": 0.993083,
+    "log_c_eps": -1.280662,
+    "log_c_b": -0.345493,
+    "log_c_f": -2.11285,
+    "log_c_eye": -2.431353,
+    "log_sigma_eye": 2.437107,
     "log_pr_t": -0.162519,
     "log_sc_t": -0.105361,
     "chi_aniso": 0.0,
-    "a1": -0.0067,
+    "a1": -0.00674,
     "a2": -0.06,
     "a3": -0.04,
-    "a4": -0.043605,
-    "a5": -0.091,
-    "b_wall": 0.48503,
-    "b_buoy": 0.504813,
-    "b_ross": 0.495697,
-    "b_eye": -0.448018
+    "a4": -0.04324,
+    "a5": -0.095941,
+    "b_wall": 0.537186,
+    "b_buoy": 0.522002,
+    "b_ross": 0.503412,
+    "b_eye": -0.446212
   },
   "calibration": {
-    "loss_initial": 129.482319,
-    "loss_final": 113.614507,
-    "reduction_pct": 12.255,
+    "loss_initial": 7.391588,
+    "loss_final": 7.318801,
+    "reduction_pct": 0.985,
     "steps": 8,
     "n_trainable": 24,
     "history": [
       {
         "step": 0,
-        "loss": 129.482319
+        "loss": 7.391588
       },
       {
         "step": 2,
-        "loss": 125.386451
+        "loss": 7.353011
       },
       {
         "step": 4,
-        "loss": 121.371955
+        "loss": 7.335106
       },
       {
         "step": 6,
-        "loss": 117.445454
+        "loss": 7.325266
       },
       {
         "step": 8,
-        "loss": 113.614507
+        "loss": 7.318801
       }
     ]
   },
@@ -356,31 +396,31 @@
     "n_steps": 4,
     "all_finite": true,
     "max_wind_bounded": true,
-    "max_tke": 0.7156216547059085,
-    "max_nu_t": 184.87476381613016
+    "max_tke": 0.7258531890762865,
+    "max_nu_t": 190.7681642248603
   },
   "ensemble": {
     "n_members": 6,
     "spread_v": 0.01761,
-    "crps": 2.113115
+    "crps": 2.083898
   },
   "eye_structure": {
     "rmw_km": 31.396,
     "vmax_ms": 56.693,
     "eye_radius_km": 17.847,
     "eyewall_tilt_km": 29.396,
-    "warm_core_anomaly_k": 61.066,
+    "warm_core_anomaly_k": 61.078,
     "rmw_error_km": 0.0,
     "vmax_error_ms": 0.932,
-    "rmse_v": 3.282,
-    "rmse_T": 1.444,
+    "rmse_v": 3.271,
+    "rmse_T": 1.438,
     "rmse_qr": 0.0
   },
   "spectral_blur": {
-    "mean_db": 117.95226013012916,
-    "low_wavenumber_db": 49.96056518926003,
-    "high_wavenumber_db": 103.5100287561207,
-    "blurring_index": 53.54946356686067
+    "mean_db": 117.70905752353164,
+    "low_wavenumber_db": 49.45675867365809,
+    "high_wavenumber_db": 103.1626782924817,
+    "blurring_index": 53.70591961882361
   },
   "grid": {
     "nr": 32,

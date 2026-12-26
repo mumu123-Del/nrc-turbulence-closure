@@ -40,6 +40,7 @@ from ..coords import cylindrical_grid, axisymmetric_mean
 from ..data.spectral_stack import BAND_STACK, band_metadata_matrix
 from ..physics.turbulence import NRCClosure
 from ..physics.radiance import RadianceOperator
+from . import neural
 
 STATE_CHANNELS = ["u", "v", "w", "T", "qv", "qc", "qr", "qi"]
 
@@ -68,6 +69,7 @@ class NRCModel:
         self.bands = BAND_STACK
         self.band_meta = to_numpy(band_metadata_matrix())
         self.radiance = RadianceOperator(self.bands)
+        self.weights = None                     # set by load_weights()
 
         d_in = len(STATE_CHANNELS) + 3 + 4 + 6 + cfg.model.d_spectral + cfg.model.d_micro
         d_model = cfg.model.d_model
@@ -90,10 +92,18 @@ class NRCModel:
         p.register("log_dt", xp.asarray(2.0))       # effective lead time (hours)
         # per-band radiance encoder
         p.register("band_proj", xp.asarray(to_numpy(
-            self.rng.normal((7, cfg.model.d_spectral), 0.3))))
+            self.rng.normal((13, cfg.model.d_spectral), 0.2))))
         # microphysics encoder
         p.register("micro_proj", xp.asarray(to_numpy(
-            self.rng.normal((5, cfg.model.d_micro), 0.3))))
+            self.rng.normal((6, cfg.model.d_micro), 0.3))))
+
+    def load_weights(self, path: str) -> "NRCModel":
+        """Use a trained checkpoint (see ``model/neural.py``) for ``forward``.
+
+        The checkpoint is a one-step forecaster; the finite-difference
+        calibration gates above do not apply to it."""
+        self.weights = neural.load_checkpoint(path)
+        return self
 
     # ------------------------------------------------------------- features
 
@@ -135,8 +145,8 @@ class NRCModel:
                 float(np.mean(arr) - eye) / 30.0,
             ])
         x = np.concatenate([np.asarray(feats), self.band_meta], axis=1)   # (n_b, 13)
-        proj = to_numpy(self.params["band_proj"])                     # (7, d)
-        tok = x[:, :7] @ proj
+        proj = to_numpy(self.params["band_proj"])                     # (13, d)
+        tok = x @ proj
         gate = float(np.tanh(to_numpy(self.params["gate_spectral"])))
         return xp.asarray(np.tanh(tok) * (1.0 + gate))
 
@@ -178,9 +188,9 @@ class NRCModel:
             np.mean(sw) / 4.0,
             np.mean(to_numpy(aer["ccn"])) / 500.0,
         ], axis=0)
-        proj = to_numpy(self.params["micro_proj"])                    # (5, d)
+        proj = to_numpy(self.params["micro_proj"])                    # (6, d)
         gate = float(np.tanh(to_numpy(self.params["gate_micro"])))
-        return xp.asarray(np.tanh(feats[None, :5] @ proj) * (1.0 + gate))
+        return xp.asarray(np.tanh(feats[None, :] @ proj) * (1.0 + gate))
 
     # ------------------------------------------------------------- backbone
 
@@ -226,6 +236,16 @@ class NRCModel:
         spec_tok = self.encode_spectral(window["obs"])
         micro_tok = self.encode_micro(window["obs"])
         movie_tok = self.encode_movie(window["movie"])
+
+        if self.weights is not None:
+            fields = neural.predict_fields(self.weights, window, self.cfg.grid)
+            pred = {k: xp.asarray(v) for k, v in fields.items()}
+            pred["stress_residual"] = xp.asarray(np.zeros_like(fields["u"]))
+            for ch in ["qc", "qi", "p", "lwp"]:
+                if ch in cur:
+                    pred[ch] = cur[ch]
+            return {"pred_state": pred, "latent": None, "spectral_tokens": spec_tok,
+                    "micro_tokens": micro_tok, "movie_tokens": movie_tok, "dt_hours": None}
 
         out = self.backbone(grid_feat, spec_tok, micro_tok, movie_tok)
         o = to_numpy(out)

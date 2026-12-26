@@ -210,8 +210,11 @@ def adjoint_test(operator: RadianceOperator, band: Dict, p_hpa, shape, rng):
     x = to_numpy(rng.normal(shape))
     y = to_numpy(rng.normal(shape[:-1]))
     jac = to_numpy(operator.linearized_jacobian(band, p_hpa, shape))
-    lhs = float(np.sum(jac * x * y[..., None]))
-    rhs = float(np.sum(x * jac * y[..., None]))
+    # J x and J^T y are computed by separate code paths
+    jx = np.sum(jac * x, axis=-1)
+    jty = to_numpy(operator.adjoint_apply(band, p_hpa, y, shape))
+    lhs = float(np.sum(jx * y))
+    rhs = float(np.sum(x * jty))
     return lhs, rhs
 
 

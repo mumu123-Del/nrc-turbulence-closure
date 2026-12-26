@@ -42,7 +42,8 @@ from nrc.data.spectral_stack import BAND_STACK, band_metadata_matrix
 from nrc.data.synthetic import SyntheticStorm, build_dataset
 from nrc.eval.metrics import (crps, skill_summary, spectral_blur_index,
                               structure_metrics, tke_budget_residual)
-from nrc.model.losses import nrc_loss
+from nrc.model import neural
+from nrc.model.losses import nrc_loss, spectral_loss
 from nrc.model.nrc_model import NRCModel
 from nrc.model.rollout import ensemble, rollout, stability_report
 from nrc.physics.microphysics import (ccn_activation, dsd_from_moments,
@@ -71,6 +72,63 @@ def check(name: str, category: str, passed: bool, expected: str, observed,
     flag = "PASS" if passed else "FAIL"
     print(f"[{flag}] {category:22s} {name:42s} observed={observed}")
     return entry
+
+
+def check_trained_weights(cfg) -> None:
+    """Checks on the committed, merged checkpoint (trained by train_weights.py)."""
+    print("\n=== 8. trained and merged weights ===")
+    wdir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                        "artifacts", "weights")
+    merged = neural.load_checkpoint(os.path.join(wdir, "nrc_merged.npz"))
+    members = [neural.load_checkpoint(os.path.join(wdir, f"member_{i}.npz")) for i in range(5)]
+    remerged = neural.merge_weights(members)
+    gap = max(float(np.max(np.abs(remerged[k] - merged[k]))) for k in merged)
+    check("merged file equals the average of the members", "weights", gap < 1e-6,
+          "max difference < 1e-6", f"{gap:.1e}")
+
+    rng = np.random.default_rng(0)
+    w = {k: v.astype(np.float64) for k, v in neural.init_weights(5, 6, 1).items()}
+    x, y = rng.normal(size=(7, 5)), rng.normal(size=(7, len(neural.OUTPUTS)))
+    _, g = neural.loss_and_grad(w, x, y)
+    worst = 0.0
+    for k in w:
+        idx = tuple(0 for _ in w[k].shape)
+        old = w[k][idx]
+        w[k][idx] = old + 1e-6
+        hi = neural.loss_and_grad(w, x, y)[0]
+        w[k][idx] = old - 1e-6
+        lo = neural.loss_and_grad(w, x, y)[0]
+        w[k][idx] = old
+        worst = max(worst, abs((hi - lo) / 2e-6 - g[k][idx]))
+    check("backpropagation matches finite differences", "weights", worst < 1e-6,
+          "< 1e-6", f"{worst:.1e}")
+
+    closure = NRCClosure(cfg.grid, cfg.physics, Parameters())
+    model = NRCModel(cfg, closure).load_weights(os.path.join(wdir, "nrc_merged.npz"))
+    storm = SyntheticStorm(cfg, seed=987654, vmax_scale=1.1, rmw_scale=0.9,
+                           phase=1.0, aerosol_scale=1.2)
+    err = {k: [0.0, 0.0] for k in neural.OUTPUTS}
+    for t in range(7):
+        win = storm.window(t, n_frames=8)
+        pred = model.forward(win)["pred_state"]
+        for k in err:
+            err[k][0] += float(np.mean((to_numpy(pred[k]) - to_numpy(win["next"][k])) ** 2))
+            err[k][1] += float(np.mean((to_numpy(win["current"][k]) - to_numpy(win["next"][k])) ** 2))
+    ratio = {k: (a / b) ** 0.5 for k, (a, b) in err.items()}
+    worst_k = max(ratio, key=ratio.get)
+    check("beats persistence on an unseen storm (all variables)", "weights",
+          ratio[worst_k] < 0.5, "RMSE / persistence RMSE < 0.5",
+          f"worst {worst_k} = {ratio[worst_k]:.3f}")
+
+    truth = to_numpy(storm.scenario(3, 8)["qr"])
+    sl = spectral_loss(truth + 1e-12, truth)
+    check("spectral loss ignores rounding noise", "loss", sl < 1e-3, "< 1e-3", f"{sl:.1e}")
+
+    win = storm.window(2, n_frames=8)
+    before = to_numpy(model.encode_micro(win["obs"]))
+    win["obs"]["aerosol"]["ccn"] = win["obs"]["aerosol"]["ccn"] * 10
+    delta = float(np.max(np.abs(to_numpy(model.encode_micro(win["obs"])) - before)))
+    check("CCN reaches the microphysics encoder", "model", delta > 0, "change > 0", f"{delta:.2e}")
 
 
 def main() -> Dict:
@@ -273,7 +331,7 @@ def main() -> Dict:
     check("autoregressive rollout is stable", "model",
           rep["all_finite"] and rep["max_wind_bounded"],
           "finite, wind < 200 m/s after 4 steps",
-          f"max|u|={rep['max_wind_bounded']}, max k={rep['max_tke']:.2f}, "
+          f"wind_bounded={rep['max_wind_bounded']}, max k={rep['max_tke']:.2f}, "
           f"max nu_t={rep['max_nu_t']:.0f}")
 
     ens = ensemble(model, closure_c, win, n_members=6, noise=0.05)
@@ -309,6 +367,8 @@ def main() -> Dict:
     bad = [k for k in CLOSURE_COEFFICIENTS if not np.isfinite(res["coefficients"][k])]
     check("learned coefficients stay finite", "learning", not bad,
           "all closure coefficients finite", f"n_bad={len(bad)}")
+
+    check_trained_weights(cfg)
 
     # ================= report =========================================
     n_pass = sum(1 for c in CHECKS if c["passed"])

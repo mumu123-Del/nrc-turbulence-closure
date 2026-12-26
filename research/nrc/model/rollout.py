@@ -28,6 +28,10 @@ from ..physics.turbulence import NRCClosure
 def rollout(model: NRCModel, closure: NRCClosure, window: Dict, n_steps: int = 4,
             rng: RNG | None = None, noise: float = 0.0) -> Dict:
     """Roll the model forward, feeding its own prediction back as input."""
+    if model.weights is not None:
+        raise NotImplementedError(
+            "trained weights are a one-step forecaster: rollout does not yet update "
+            "the movie history or observations they need")
     rng = rng or RNG(17)
     cur = dict(window["current"])
     states = [cur]
