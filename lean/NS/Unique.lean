@@ -242,6 +242,23 @@ structure Mild (ν : ℝ) (a0 : K → V) (u : ℝ → K → V) : Prop where
   eq : ∀ t, 0 ≤ t → ∀ p, u t p = a0 p + ∫ s in (0:ℝ)..t,
     (-((ν * klen p ^ 2 : ℝ) • u s p) - I • Ninf (u s) p)
 
+/-- the same class on a bounded time window `[0, T]` -/
+structure MildOn (ν : ℝ) (a0 : K → V) (u : ℝ → K → V) (T : ℝ) : Prop where
+  init : ∀ p, u 0 p = a0 p
+  cont : ∀ p, ContinuousOn (fun t => u t p) (Ici 0)
+  zero : ∀ t, 0 ≤ t → t ≤ T → u t 0 = 0
+  energy : ∃ E, ∀ t, 0 ≤ t → t ≤ T → EBound (u t) E
+  crit : ∃ M, ∀ t, 0 ≤ t → t ≤ T → ∀ Q : Finset K, ∑ p ∈ Q, ‖u t p‖ / klen p ≤ M
+  diss : ∃ B, ∀ Q : Finset K, (∫ s in (0:ℝ)..T, ∑ p ∈ Q, ‖u s p‖ * klen p) ≤ B
+  eq : ∀ t, 0 ≤ t → t ≤ T → ∀ p, u t p = a0 p + ∫ s in (0:ℝ)..t,
+    (-((ν * klen p ^ 2 : ℝ) • u s p) - I • Ninf (u s) p)
+
+lemma Mild.on {ν : ℝ} {a0 : K → V} {u : ℝ → K → V} (H : Mild ν a0 u) {T : ℝ} (hT : 0 ≤ T) :
+    MildOn ν a0 u T :=
+  ⟨H.init, H.cont, fun t ht _ => H.zero t ht,
+    H.energy.imp fun _ h t ht _ => h t ht, H.crit.imp fun _ h t ht _ => h t ht,
+    H.diss T hT, fun t ht _ => H.eq t ht⟩
+
 /-- symmetrised symbol `(k·b) P_k c + (k·c) P_k b` -/
 noncomputable def Sy (k : R3) (b c : V) : V := dot k b • Pr k c + dot k c • Pr k b
 
@@ -363,9 +380,9 @@ lemma product_le (a b : K → V) (a0 : a 0 = 0) (b0 : b 0 = 0) (ε : ℝ) (hε :
 attribute [local irreducible] Ninf in
 set_option maxHeartbeats 1000000 in
 /-- **Uniqueness.** Two solutions of the class with the same datum coincide, whatever its size. -/
-theorem uniqueness (ν : ℝ) (hν : 0 < ν) (a0 : K → V) (u v : ℝ → K → V)
-    (Hu : Mild ν a0 u) (Hv : Mild ν a0 v) : ∀ t, 0 ≤ t → ∀ p, u t p = v t p := by
-  intro T hT0 p0
+theorem uniqueness_on (ν : ℝ) (hν : 0 < ν) (a0 : K → V) (u v : ℝ → K → V) (T : ℝ)
+    (hT0 : 0 ≤ T) (Hu : MildOn ν a0 u T) (Hv : MildOn ν a0 v T) : ∀ p, u T p = v T p := by
+  intro p0
   rcases hT0.lt_or_eq with T0 | h
   swap
   · rw [← h, Hu.init, Hv.init]
@@ -373,21 +390,24 @@ theorem uniqueness (ν : ℝ) (hν : 0 < ν) (a0 : K → V) (u v : ℝ → K →
   obtain ⟨Ev, hEv⟩ := Hv.energy
   obtain ⟨Mu, hMu⟩ := Hu.crit
   obtain ⟨Mv, hMv⟩ := Hv.crit
-  obtain ⟨Bu, hBu⟩ := Hu.diss T hT0
-  obtain ⟨Bv, hBv⟩ := Hv.diss T hT0
+  obtain ⟨Bu, hBu⟩ := Hu.diss
+  obtain ⟨Bv, hBv⟩ := Hv.diss
   -- extend continuously to negative times
-  set U : ℝ → K → V := fun t => u (max t 0) with hU
-  set W : ℝ → K → V := fun t => v (max t 0) with hW
+  set U : ℝ → K → V := fun t => u (max (min t T) 0) with hU
+  set W : ℝ → K → V := fun t => v (max (min t T) 0) with hW
   have Uc : ∀ p, Continuous fun t => U t p := fun p =>
-    (Hu.cont p).comp_continuous (continuous_id.max continuous_const) fun x => show (0:ℝ) ≤ max x 0 from le_max_right _ _
+    (Hu.cont p).comp_continuous ((continuous_id.min continuous_const).max continuous_const) fun x => show (0:ℝ) ≤ max (min x T) 0 from le_max_right _ _
   have Wc : ∀ p, Continuous fun t => W t p := fun p =>
-    (Hv.cont p).comp_continuous (continuous_id.max continuous_const) fun x => show (0:ℝ) ≤ max x 0 from le_max_right _ _
-  have Ue : ∀ t, 0 ≤ t → U t = u t := fun t ht => by simp only [hU, max_eq_left ht]
-  have We : ∀ t, 0 ≤ t → W t = v t := fun t ht => by simp only [hW, max_eq_left ht]
-  have UE : ∀ t, EBound (U t) Eu := fun t => hEu _ (le_max_right _ _)
-  have WE : ∀ t, EBound (W t) Ev := fun t => hEv _ (le_max_right _ _)
-  have U0 : ∀ t, U t 0 = 0 := fun t => Hu.zero _ (le_max_right _ _)
-  have W0 : ∀ t, W t 0 = 0 := fun t => Hv.zero _ (le_max_right _ _)
+    (Hv.cont p).comp_continuous ((continuous_id.min continuous_const).max continuous_const) fun x => show (0:ℝ) ≤ max (min x T) 0 from le_max_right _ _
+  have cl : ∀ t, max (min t T) 0 ≤ T := fun t => max_le (min_le_right _ _) hT0
+  have Ue : ∀ t, 0 ≤ t → t ≤ T → U t = u t := fun t ht h => by
+    simp only [hU, min_eq_left h, max_eq_left ht]
+  have We : ∀ t, 0 ≤ t → t ≤ T → W t = v t := fun t ht h => by
+    simp only [hW, min_eq_left h, max_eq_left ht]
+  have UE : ∀ t, EBound (U t) Eu := fun t => hEu _ (le_max_right _ _) (cl _)
+  have WE : ∀ t, EBound (W t) Ev := fun t => hEv _ (le_max_right _ _) (cl _)
+  have U0 : ∀ t, U t 0 = 0 := fun t => Hu.zero _ (le_max_right _ _) (cl _)
+  have W0 : ∀ t, W t 0 = 0 := fun t => Hv.zero _ (le_max_right _ _) (cl _)
   set d : ℝ → K → V := fun t p => U t p - W t p with hd
   set m : ℝ → K → V := fun t p => (1/2 : ℂ) • (U t p + W t p) with hm
   have dc : ∀ p, Continuous fun t => d t p := fun p => (Uc p).sub (Wc p)
@@ -419,9 +439,9 @@ theorem uniqueness (ν : ℝ) (hν : 0 < ν) (a0 : K → V) (u v : ℝ → K →
     simp only [hf, norm_neg, norm_smul, Complex.norm_I, one_mul]
   have fi : ∀ p t, IntervalIntegrable (fun s => f s p) volume 0 t := fun p t =>
     ((((NU p).2 t).sub ((NW p).2 t)).smul I).neg
-  have deq : ∀ p, ∀ t, 0 ≤ t → d t p
+  have deq : ∀ p, ∀ t, 0 ≤ t → t ≤ T → d t p
       = ∫ s in (0:ℝ)..t, (-((ν * klen p ^ 2 : ℝ) • d s p) + f s p) := by
-    intro p t ht
+    intro p t ht htT
     have inner : ∀ (Z : ℝ → K → V), (∀ p, Continuous fun t => Z t p) →
         IntervalIntegrable (fun s => Ninf (Z s) p) volume 0 t →
         IntervalIntegrable (fun s => -((ν * klen p ^ 2 : ℝ) • Z s p) - I • Ninf (Z s) p)
@@ -431,15 +451,15 @@ theorem uniqueness (ν : ℝ) (hν : 0 < ν) (a0 : K → V) (u v : ℝ → K →
           ((Zc p).const_smul (ν * klen p ^ 2 : ℝ)).neg
         have h2 : IntervalIntegrable (fun s => I • Ninf (Z s) p) volume 0 t := hN.smul (I : ℂ)
         exact (h1.intervalIntegrable 0 t).sub h2
-    have conv : ∀ (z : ℝ → K → V) (Z : ℝ → K → V), (∀ s, 0 ≤ s → Z s = z s) →
+    have conv : ∀ (z : ℝ → K → V) (Z : ℝ → K → V), (∀ s, 0 ≤ s → s ≤ T → Z s = z s) →
         (∫ s in (0:ℝ)..t, (-((ν * klen p ^ 2 : ℝ) • z s p) - I • Ninf (z s) p))
           = ∫ s in (0:ℝ)..t, (-((ν * klen p ^ 2 : ℝ) • Z s p) - I • Ninf (Z s) p) := by
       intro z Z e
       refine intervalIntegral.integral_congr fun s hs => ?_
       rw [Set.uIcc_of_le ht] at hs
-      simp only [e s hs.1]
+      simp only [e s hs.1 (hs.2.trans htT)]
     simp only [hd]
-    rw [Ue t ht, We t ht, Hu.eq t ht p, Hv.eq t ht p, conv u U Ue, conv v W We,
+    rw [Ue t ht htT, We t ht htT, Hu.eq t ht htT p, Hv.eq t ht htT p, conv u U Ue, conv v W We,
       add_sub_add_left_eq_sub, ← intervalIntegral.integral_sub (inner U Uc ((NU p).2 t))
         (inner W Wc ((NW p).2 t))]
     refine intervalIntegral.integral_congr fun s _ => ?_
@@ -463,8 +483,8 @@ theorem uniqueness (ν : ℝ) (hν : 0 < ν) (a0 : K → V) (u v : ℝ → K →
     refine ENNReal.summable.tsum_le_of_sum_le fun Q => ?_
     rw [← ENNReal.ofReal_sum_of_nonneg fun p _ => div_nonneg (norm_nonneg _) (klen_nonneg _)]
     exact ENNReal.ofReal_le_ofReal (h Q)
-  have UX : ∀ t, Xe (U t) ≤ ENNReal.ofReal Mu := fun t => Xb _ _ (hMu _ (le_max_right _ _))
-  have WX : ∀ t, Xe (W t) ≤ ENNReal.ofReal Mv := fun t => Xb _ _ (hMv _ (le_max_right _ _))
+  have UX : ∀ t, Xe (U t) ≤ ENNReal.ofReal Mu := fun t => Xb _ _ (hMu _ (le_max_right _ _) (cl _))
+  have WX : ∀ t, Xe (W t) ≤ ENNReal.ofReal Mv := fun t => Xb _ _ (hMv _ (le_max_right _ _) (cl _))
   have half : ‖(1/2 : ℂ)‖ ≤ 1 := by norm_num
   have mle : ∀ t p, ‖m t p‖ ≤ ‖U t p‖ + ‖W t p‖ := fun t p => by
     simp only [hm, norm_smul]
@@ -481,7 +501,7 @@ theorem uniqueness (ν : ℝ) (hν : 0 < ν) (a0 : K → V) (u v : ℝ → K →
       (div_nonneg (norm_nonneg _) (klen_nonneg _)), ← add_div]
     exact ENNReal.ofReal_le_ofReal (div_le_div_of_nonneg_right (hz t p) (klen_nonneg _))
   have Yint : ∀ (Z : ℝ → K → V) (z : ℝ → K → V), (∀ p, Continuous fun t => Z t p) →
-      (∀ t, 0 ≤ t → Z t = z t) → ∀ B : ℝ,
+      (∀ t, 0 ≤ t → t ≤ T → Z t = z t) → ∀ B : ℝ,
       (∀ Q : Finset K, (∫ s in (0:ℝ)..T, ∑ p ∈ Q, ‖z s p‖ * klen p) ≤ B) →
       ∫⁻ s in Ioc 0 T, Ye (Z s) ≤ ENNReal.ofReal B := by
     intro Z z Zc e B hB
@@ -504,7 +524,7 @@ theorem uniqueness (ν : ℝ) (hν : 0 < ν) (a0 : K → V) (u v : ℝ → K →
     refine ENNReal.ofReal_le_ofReal (le_of_eq_of_le ?_ (hB Q))
     refine intervalIntegral.integral_congr fun s hs => ?_
     rw [Set.uIcc_of_le hT0] at hs
-    simp only [e s hs.1]
+    simp only [e s hs.1 hs.2]
   have YU := Yint U u Uc Ue Bu hBu
   have YW := Yint W v Wc We Bv hBv
   have Ysum : ∀ (z : ℝ → K → V), (∀ t p, ‖z t p‖ ≤ ‖U t p‖ + ‖W t p‖) →
@@ -545,7 +565,7 @@ theorem uniqueness (ν : ℝ) (hν : 0 < ν) (a0 : K → V) (u v : ℝ → K →
     rcases ht.1.lt_or_eq with t0 | t0
     swap
     · have : d t = 0 := by
-        funext p; simp only [hd, ← t0, Ue 0 le_rfl, We 0 le_rfl, Hu.init, Hv.init, sub_self,
+        funext p; simp only [hd, ← t0, Ue 0 le_rfl hT0, We 0 le_rfl hT0, Hu.init, Hv.init, sub_self,
           Pi.zero_apply]
       simp [this, Xe]
     set D : K → ℝ → ℝ≥0∞ := fun p s =>
@@ -562,8 +582,8 @@ theorem uniqueness (ν : ℝ) (hν : 0 < ν) (a0 : K → V) (u v : ℝ → K →
       have k0 := klen_pos hp
       have h := mode_bound (fun s => d s p) (fun s => f s p) (ν * klen p ^ 2) t
         (mul_nonneg hν.le (sq_nonneg _)) t0 (dc p)
-        (by simp only [hd, Ue 0 le_rfl, We 0 le_rfl, Hu.init, Hv.init, sub_self])
-        (fi p t) (fun s hs => deq p s hs.1)
+        (by simp only [hd, Ue 0 le_rfl hT0, We 0 le_rfl hT0, Hu.init, Hv.init, sub_self])
+        (fi p t) (fun s hs => deq p s hs.1 (hs.2.trans ht.2))
       simp only [fn] at h
       have i1 : IntervalIntegrable (fun s => ‖d s p‖ * klen p) volume 0 t :=
         ((dc p).norm.mul_const _).intervalIntegrable _ _
@@ -637,11 +657,15 @@ theorem uniqueness (ν : ℝ) (hν : 0 < ν) (a0 : K → V) (u v : ℝ → K →
     (fun t _ => (Xsum d dle t).trans MxE) main T ⟨hT0, le_rfl⟩
   have z := ENNReal.tsum_eq_zero.1 zero p0
   by_cases hp : p0 = 0
-  · rw [hp, Hu.zero T hT0, Hv.zero T hT0]
+  · rw [hp, Hu.zero T hT0 le_rfl, Hv.zero T hT0 le_rfl]
   have k0 := klen_pos hp
   rw [ENNReal.ofReal_eq_zero, div_le_iff₀ k0, zero_mul] at z
   have : d T p0 = 0 := norm_le_zero_iff.1 z
-  simp only [hd, Ue T hT0, We T hT0] at this
+  simp only [hd, Ue T hT0 le_rfl, We T hT0 le_rfl] at this
   exact sub_eq_zero.1 this
+
+theorem uniqueness (ν : ℝ) (hν : 0 < ν) (a0 : K → V) (u v : ℝ → K → V)
+    (Hu : Mild ν a0 u) (Hv : Mild ν a0 v) : ∀ t, 0 ≤ t → ∀ p, u t p = v t p :=
+  fun T hT => uniqueness_on ν hν a0 u v T hT (Hu.on hT) (Hv.on hT)
 
 end NS

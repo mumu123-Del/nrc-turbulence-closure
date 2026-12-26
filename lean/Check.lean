@@ -19,3 +19,9 @@ import NS
 #print NS.SmoothDatum1
 #check @NS.navierStokes_small
 #check @NS.feffermanB_small
+#print axioms NS.uniqueness_on
+#print axioms NS.uniqueness_physical
+#print axioms NS.pressure_gradient_unique
+#print axioms NS.navierStokes_small_unique
+#check @NS.uniqueness_physical
+#check @NS.navierStokes_small_unique
