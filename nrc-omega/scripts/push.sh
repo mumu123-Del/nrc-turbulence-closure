@@ -58,7 +58,7 @@ git add -A nrc-omega
 if git diff --cached --quiet; then
   echo "nothing to commit"
 else
-  git -c user.name='omnisat-agent' -c user.email='agent@users.noreply.github.com' \
+  git -c user.name='mumu123-Del' -c user.email='306842639+mumu123-Del@users.noreply.github.com' \
     commit -q -m "$MSG"
 fi
 git -c credential.helper='!f() { echo "username=x-access-token"; echo "password='"$TOKEN"'"; }; f' \
