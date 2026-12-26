@@ -78,14 +78,17 @@ class Data:
                                       np.broadcast_to(geom[None], (N, S, K, 4))], -1))
         w = np.exp(-dk / 200)[None] * np.isfinite(ni)
         self.nbr_mean = nz((np.nan_to_num(ni) * w).sum(-1) / (w.sum(-1) + 0.05))
-        sat = d["sat"].astype(np.float32)               # [N,S,2,16,16,16]
-        b13 = sat[:, :, 0, 12:13]
-        now_n = np.concatenate([sat[:, :, 0, :6], (sat[:, :, 0, 6:] - 270) / 30], 2)
-        diff = sat[:, :, 0] - sat[:, :, 1]
-        diff = np.concatenate([diff[:, :, :6] * 3, diff[:, :, 6:] / 8], 2)
-        mask = np.isfinite(b13) * 1.0
-        z = nz(np.concatenate([now_n, diff, mask], 2))
-        self.sat = np.round(np.clip(z, -5, 5) * 25).astype(np.int8)   # [N,S,33,16,16], 1/25 steps: small enough to publish
+        raw = d["sat"]                                   # [N,S,2,16,16,16] float16; one init at a time (memory)
+        self.sat = np.empty((N, S, 33, 16, 16), np.int8)  # 1/25 steps: small enough to publish
+        for n in range(N):
+            sat = raw[n].astype(np.float32)
+            b13 = sat[:, 0, 12:13]
+            now_n = np.concatenate([sat[:, 0, :6], (sat[:, 0, 6:] - 270) / 30], 1)
+            diff = sat[:, 0] - sat[:, 1]
+            diff = np.concatenate([diff[:, :6] * 3, diff[:, 6:] / 8], 1)
+            z = nz(np.concatenate([now_n, diff, np.isfinite(b13) * 1.0], 1))
+            self.sat[n] = np.round(np.clip(z, -5, 5) * 25).astype(np.int8)
+        del raw
         c = d["c3d"].astype(np.float32)                  # [N,S,2,4]
         self.c3d = nz(np.concatenate([c[:, :, 0] / 5, (c[:, :, 0] - c[:, :, 1]) / 2], -1))
         a = d["aero"].astype(np.float32)                 # [N,S,1+L,3]: AOD, dust AOD, PM2.5 (kg/m3)
