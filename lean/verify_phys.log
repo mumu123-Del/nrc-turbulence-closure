@@ -1,0 +1,33 @@
+'NS.Phys.beltrami_solution' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.Phys.abc_global' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.Phys.classical_unique1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.Phys.beltrami_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.Phys.aposteriori_L2' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.Phys.stability' depends on axioms: [propext, Classical.choice, Quot.sound]
+NS.Phys.beltrami_solution : ∀ (ν κ : ℝ) {u0 : NS.Phys.V3 → NS.Phys.V3},
+  NS.Phys.Datum1 u0 → NS.Phys.CurlEigen κ u0 → NS.Phys.Sol1 ν (NS.Phys.belU ν κ u0) (NS.Phys.belP ν κ u0)
+NS.Phys.abc_global : ∀ (ν A B C : ℝ), ∃ u P, NS.Phys.Sol1 ν u P ∧ u 0 = NS.Phys.abc A B C
+@NS.Phys.classical_unique1 : ∀ {ν : ℝ},
+  0 ≤ ν →
+    ∀ {u v : ℝ → NS.Phys.V3 → NS.Phys.V3} {P Q : ℝ → NS.Phys.V3 → ℝ},
+      NS.Phys.Sol1 ν u P → NS.Phys.Sol1 ν v Q → u 0 = v 0 → ∀ (t : ℝ), 0 ≤ t → u t = v t
+@NS.Phys.beltrami_unique : ∀ {ν κ : ℝ},
+  0 ≤ ν →
+    ∀ {u0 : NS.Phys.V3 → NS.Phys.V3},
+      NS.Phys.Datum1 u0 →
+        NS.Phys.CurlEigen κ u0 →
+          ∀ {u : ℝ → NS.Phys.V3 → NS.Phys.V3} {P : ℝ → NS.Phys.V3 → ℝ},
+            NS.Phys.Sol1 ν u P → u 0 = u0 → ∀ (t : ℝ), 0 ≤ t → u t = NS.Phys.belU ν κ u0 t
+@NS.Phys.aposteriori_L2 : ∀ {ν : ℝ},
+  0 ≤ ν →
+    ∀ {u v : ℝ → (Fin 3 → ℝ) → Fin 3 → ℝ} {P Q : ℝ → (Fin 3 → ℝ) → ℝ},
+      NS.Phys.Sol1 ν u P →
+        NS.Phys.Approx1 v Q →
+          ∀ {T : ℝ},
+            0 < T →
+              ∃ K,
+                0 ≤ K ∧
+                  Real.exp (-2 * (K + 1 / 2) * T) * ∫ (x : Fin 3 → ℝ) in Set.Icc 0 1, ∑ i, (u T x i - v T x i) ^ 2 ≤
+                    (∫ (x : Fin 3 → ℝ) in Set.Icc 0 1, ∑ i, (u 0 x i - v 0 x i) ^ 2) +
+                      ∫ (z : Fin 4 → ℝ) in Set.Icc 0 (NS.Phys.bx T),
+                        NS.Phys.sq3 (NS.Phys.Res (NS.Phys.Ac v) (NS.Phys.Pc Q) ν) (NS.Phys.toPL z)
