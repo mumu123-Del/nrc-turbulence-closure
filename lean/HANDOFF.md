@@ -3,6 +3,14 @@
 仓库就是硬盘：分支 `folk`，源码在 `lean/`，网页在 `lean-dashboard/`。**不要把任何访问令牌写进仓库。**
 同一分支上有其他代理在提交（如 `omnisat/`），推送前先 `git fetch` 再 rebase。
 
+## 最新一轮（大初值显式解 / 唯一性 / 后验误差界）
+见 [LARGE.md](LARGE.md)。新文件 `Beltrami.lean`、`Large.lean`、`Residual.lean` 已编译，只用三条标准公理。
+**千禧年问题未解决**；后验结果是误差界，不是存在定理。
+`NS/Imports.lean` 用按需导入代替 `import Mathlib`：2 GB 机器上能量法链每个文件约 1 分钟；
+傅里叶链仍 `import Mathlib`，在 2 GB 上每个文件要数分钟。单独检查新结果：
+`lake exe cache get && lake build NS.Large NS.Residual && lake env lean CheckPhys.lean`。
+注意：在后台脚本里 `sh` 没有 `time`；`pkill -f "lake build"` 会杀掉自己的 shell，写成 `"[l]ake build"`。
+
 ## 状态
 已完成：此前的小初值定理（`navierStokes_small`、`feffermanB_small`）；本轮的物理空间唯一性、
 窗口唯一性、续延定理、能量等式、`global_iff_reaches_small`、`feffermanB1_iff`。

@@ -9,3 +9,6 @@ import NS.Box
 import NS.Calc
 import NS.Stab
 import NS.PhysEnergy
+import NS.Beltrami
+import NS.Large
+import NS.Residual
