@@ -1,64 +1,66 @@
+import Checker from "@/components/Checker";
 import Lab from "@/components/Lab";
 
-const repo = "https://github.com/mumu123-Del/nrc-turbulence-closure/tree/folk/lean";
-
-const theorems = [
-  ["存在", "global_solution", "实值、无散、有限能量的初值有整体解"],
-  ["唯一", "uniqueness", "在 L^∞X⁻¹ ∩ L¹X¹ 类中唯一；这一条对任意大小的初值成立"],
-  ["解析", "gevrey_apriori", "t > 0 时解析半径至少为 (d/2)·√(t/ν)"],
-  ["光滑", "global_regularity", "t > 0 时 Σ|p|ⁿ|u_p(t)| 对每个 n 有限"],
+const DONE = [
+  ["feffermanB_small", "千禧年命题 (B) 的原版形式（周期 1、无外力），限于满足小性条件的初值：存在 [0,∞)×ℝ³ 上 C^∞ 的周期解 (u, p)。"],
+  ["navierStokes_small", "周期 2π 版本：只要 (47/125)‖u₀‖₋₁ < ν，从任意光滑周期无散初值出发有光滑解，平均速度可非零。"],
+  ["navierStokes_large_viscosity", "任意光滑周期初值，在黏性足够大时都有整体光滑解。"],
+  ["uniqueness", "傅里叶解类中的唯一性，对任意大小的初值成立。"],
+  ["gevrey_apriori", "解析半径随 √t 增长的显式先验界。"],
 ];
 
 export default function HomePage() {
   return (
-    <main className="min-h-screen bg-stone-50 px-5 py-12 text-stone-900">
-      <div className="mx-auto max-w-4xl space-y-12">
+    <main className="min-h-screen bg-slate-950 px-5 py-10 text-slate-100">
+      <div className="mx-auto max-w-5xl space-y-10">
         <header>
-          <p className="text-sm font-medium text-teal-800">三维周期 Navier–Stokes · Lean 4</p>
-          <h1 className="mt-3 text-3xl font-semibold leading-snug sm:text-4xl">
-            ‖u₀‖₋₁ &lt; (125/47) ν 时，解整体存在、唯一且光滑
-          </h1>
-          <p className="mt-4 leading-7 text-stone-600">
-            环面 [0,2π]³ 上零均值无散初值，‖u‖₋₁ = Σ|û_k|/|k|。记 d = ν − (47/125)‖u₀‖₋₁。
-          </p>
-          <p className="mt-4 border-l-4 border-amber-600 pl-4 leading-7 text-stone-700">
-            这不是千禧年问题的解：大初值完全没有触及。小初值下的存在、唯一和 √t 解析半径是经典结果
-            （Lei–Lin；Bae）。这里的增量是门槛约 2.66ν（此前文献约 2.60ν），并且全部由 Lean 检查。未经同行评审。
-          </p>
+          <p className="text-sm tracking-widest text-cyan-400">LEAN 4 · 三维周期 NAVIER–STOKES</p>
+          <h1 className="mt-2 text-3xl font-semibold sm:text-4xl">小初值整体光滑解（机器验证）</h1>
+          <div className="mt-5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-amber-100">
+            <b>千禧年问题没有被解决。</b>它要求对任意大的光滑初值给出结论；这里只覆盖满足小性条件的初值。小初值整体正则性是经典结果
+            （Lei–Lin 2011 等），本仓库的工作是把常数改进到 47/125，并用 Lean 从定义到经典解完整检查。
+          </div>
         </header>
 
         <section>
-          <h2 className="text-2xl font-semibold">机器验证的定理</h2>
-          <dl className="mt-4 divide-y divide-stone-200 border-y border-stone-200">
-            {theorems.map(([title, name, text]) => (
-              <div key={name} className="grid gap-1 py-3 sm:grid-cols-[4rem_1fr_12rem]">
-                <dt className="font-semibold">{title}</dt>
-                <dd className="text-stone-700">{text}</dd>
-                <dd className="text-sm text-stone-500 sm:text-right"><code>{name}</code></dd>
-              </div>
+          <h2 className="mb-3 text-xl font-semibold">已证明（无 sorry，仅三条标准公理）</h2>
+          <ul className="space-y-2">
+            {DONE.map(([name, text]) => (
+              <li key={name} className="rounded-xl border border-slate-800 bg-slate-900 p-4">
+                <code className="text-cyan-300">NS.{name}</code>
+                <p className="mt-1 text-sm text-slate-300">{text}</p>
+              </li>
             ))}
-          </dl>
-          <p className="mt-3 text-sm text-stone-600">
-            无 sorry，公理仅 propext、Classical.choice、Quot.sound。
-            <a className="ml-1 text-teal-800 underline" href={repo}>查看源码与复查脚本</a>
+          </ul>
+        </section>
+
+        <section className="rounded-xl border border-rose-500/30 p-4">
+          <h2 className="text-xl font-semibold">未证明</h2>
+          <p className="mt-2 text-sm text-slate-300">
+            <code className="text-rose-300">NS.FeffermanB1</code> 只是写在 Lean 里的命题，没有证明。缺的是大初值下对所有时间有效的临界范数先验界，目前没有任何已知方法能给出它。
           </p>
         </section>
 
         <section>
-          <h2 className="text-2xl font-semibold">解析性为什么不损失常数</h2>
-          <p className="mt-3 leading-7 text-stone-700">
-            非线性估计实际控制的是逐对范数之和。给每个模态乘上偶的、次可乘的权重 e^(η|p|) 后，
-            加权场仍是实值无散场，于是同一个 47/125 直接适用；权重随时间增长带来的项由耗散吸收。
-          </p>
+          <h2 className="mb-3 text-xl font-semibold">初值判定器</h2>
+          <Checker />
         </section>
 
         <section>
-          <h2 className="text-2xl font-semibold">对照上界做一次数值实验</h2>
-          <p className="mb-5 mt-3 text-stone-600">
-            服务器积分截断系统，比较解析加权范数与定理给出的上界。
-          </p>
-          <Lab />
+          <h2 className="mb-1 text-xl font-semibold">数值实验：与定理上界对照</h2>
+          <p className="mb-3 text-sm text-slate-400">服务器积分截断系统（浮点演示，不是证明）。</p>
+          <div className="rounded-2xl bg-stone-50 p-5 text-stone-900">
+            <Lab />
+          </div>
         </section>
+
+        <footer className="text-sm text-slate-500">
+          源码与交接文档：
+          <a className="text-cyan-400 underline" href="https://github.com/mumu123-Del/nrc-turbulence-closure/tree/folk/lean">
+            github.com/mumu123-Del/nrc-turbulence-closure
+          </a>
+          （分支 folk，目录 lean/）
+        </footer>
       </div>
     </main>
   );

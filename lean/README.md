@@ -10,6 +10,29 @@
   以及这一整套结论由 Lean 检查。检索有限，不声称首创或纪录。
 - 没有同行评审。Lean 保证“所写命题由所写定义推出”；命题是不是你关心的数学问题，需要人读定义。
 
+## 物理空间主定理（`NS/Physical.lean`、`NS/Clay.lean`）
+
+```
+theorem navierStokes_small (ν) (hν : 0 < ν) (u0) (h : SmoothDatum u0)
+    (small : 47 / 125 * critNorm u0 < ν) : ∃ u P, IsSolution ν u0 u P
+theorem feffermanB_small (ν) (hν : 0 < ν) (u0) (h : SmoothDatum1 u0)
+    (small : 47 / 125 * critNorm (v2pi u0) < ν) : ∃ u P, IsSolution1 ν u0 u P
+```
+
+- `IsSolution` / `IsSolution1`（周期 2π / 1）只用 ℝ×ℝ³ 上的函数和偏导数书写：u、P 在 [0,∞)×ℝ³ 上 C^∞，周期，
+  u(0)=u₀，div u=0，逐点满足 ∂ₜu+(u·∇)u=νΔu−∇P。不含任何傅里叶概念，可直接人工审读。
+- `FeffermanB1` 是千禧年命题 (B) 本身（周期 1、无外力），**只是 `Prop`，没有证明**。
+  `feffermanB_small` 是它在小性条件下的特例。
+- `critNorm u₀ = Σ_{p≠0} |û₀(p)|/|p|`；p=0 项因 x/0=0 自动为零，所以平均速度不受限制（用伽利略变换处理）。
+  `v2pi u₀ (x) = u₀(x/2π)/2π`，尺度变换保持 ν 不变。
+- `navierStokes_large_viscosity`：任意光滑周期初值，黏性足够大时可解（小性条件不会空洞）。
+  `shear1_datum`、`shear1_ne_zero` 给出非零初值实例。
+- 证明路线：`Moments.lean`（权重 (1+ε|p|)ⁿ 仍次可乘，ε→0 时小性保持，故各阶矩在 [0,∞) 上一致有界）→
+  `Classical.lean`（各阶时间导数快速衰减的系数类对乘子和卷积封闭，合成为 C^∞ 函数）→
+  `Solution.lean`（压力、逐点方程）→ `Physical.lean`（傅里叶反演、平均速度）→ `Clay.lean`（周期 1）。
+
+这一步是标准数学（小初值光滑解），增量在于形式化与常数，不在解决开问题。
+
 ## 主定理 `NS.global_regularity`（`NS/Regularity.lean`）
 
 设 ν>0，u₀ 实值、无散、零均值、有限能量（`Datum`），且 (47/125)‖u₀‖₋₁ < ν。则存在 u，满足：
@@ -55,7 +78,7 @@ u_p(t) = u₀_p + ∫₀ᵗ(−ν|p|²u_p − i N_p(u)) ds，N_p(u) = Σ_q (p·u
 ## 仍然没有形式化
 
 - ℝ³ 情形；端点 ‖u₀‖₋₁ = (125/47)ν。
-- 由第 5 条得到物理空间的 C^∞ 函数 u(t,x) 及时间导数（是标准的 Fourier 级数论证，本仓库未写成 Lean）。
+- 物理空间的解的唯一性（唯一性目前只在傅里叶类 `Mild` 中陈述）。
 - 47/125 是否最优（浮点线性规划提示逐对核方法的极限约 0.375，未形式化）。
 - 大初值：完全未触及。这正是千禧年问题所在。
 
