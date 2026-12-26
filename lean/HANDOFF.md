@@ -11,6 +11,11 @@
 `lake exe cache get && lake build NS.Large NS.Residual && lake env lean CheckPhys.lean`。
 注意：在后台脚本里 `sh` 没有 `time`；`pkill -f "lake build"` 会杀掉自己的 shell，写成 `"[l]ake build"`。
 
+**下一轮第一件事**：`cd lean && lake exe cache get && lake build NS.LargeBridge`。本轮在 2 GB 机器上编到
+`NS.Unique` 通过，之后的 `Regularity → Classical → Solution → Physical → Clay → LargeBridge` 因时间不够未编
+（这些旧文件此前已验证过，本轮未改动它们）。通过后在 `NS.lean` 加 `import NS.LargeBridge`，再跑一次 `./verify.sh`。
+另外 `Box.lean`、`Calc.lean` 的 import 本轮改为 `NS.Imports`，`PhysEnergy.lean` 也要在这次完整编译中确认。
+
 ## 状态
 已完成：此前的小初值定理（`navierStokes_small`、`feffermanB_small`）；本轮的物理空间唯一性、
 窗口唯一性、续延定理、能量等式、`global_iff_reaches_small`、`feffermanB1_iff`。
