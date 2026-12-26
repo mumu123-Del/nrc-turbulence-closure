@@ -335,4 +335,31 @@ theorem energy_ineq {ν : ℝ} (hν : 0 ≤ ν)
   rw [hb, e1, e0] at hle
   linarith
 
+/-- **`L²` stability** of classical periodic solutions: for any two solutions with the same
+viscosity there is `K ≥ 0` (depending on `v` and `T`) such that
+`∫_{[0,1]³} |u(T)-v(T)|² ≤ e^{2KT} ∫_{[0,1]³} |u(0)-v(0)|²`. -/
+theorem stability {ν : ℝ} (hν : 0 ≤ ν)
+    {u v : ℝ → (Fin 3 → ℝ) → (Fin 3 → ℝ)} {P Q : ℝ → (Fin 3 → ℝ) → ℝ}
+    (hu : Sol1 ν u P) (hv : Sol1 ν v Q) {T : ℝ} (hT : 0 < T) :
+    ∃ K : ℝ, 0 ≤ K ∧
+      (∫ x in Icc (0 : Fin 3 → ℝ) 1, ∑ i : Fin 3, (u T x i - v T x i) ^ 2) ≤
+        Real.exp (2 * K * T) *
+          ∫ x in Icc (0 : Fin 3 → ℝ) 1, ∑ i : Fin 3, (u 0 x i - v 0 x i) ^ 2 := by
+  obtain ⟨K, hK, h⟩ := energy_ineq hν hu hv hT
+  refine ⟨K, hK, ?_⟩
+  have e : ∀ t x, sq3 (Wf (Ac u) (Ac v)) (t, x) = ∑ i : Fin 3, (u t x i - v t x i) ^ 2 := by
+    intro t x
+    simp [sq3, Wf, Ac, Fin.sum_univ_three]
+    ring
+  simp only [e] at h
+  have h2 := mul_le_mul_of_nonneg_left h (Real.exp_pos (2 * K * T)).le
+  have h3 : Real.exp (2 * K * T) * (Real.exp (-2 * K * T) *
+      ∫ x in Icc (0 : Fin 3 → ℝ) 1, ∑ i : Fin 3, (u T x i - v T x i) ^ 2) =
+      ∫ x in Icc (0 : Fin 3 → ℝ) 1, ∑ i : Fin 3, (u T x i - v T x i) ^ 2 := by
+    rw [← mul_assoc, ← Real.exp_add]
+    have : 2 * K * T + -2 * K * T = 0 := by ring
+    rw [this, Real.exp_zero, one_mul]
+  rw [h3] at h2
+  exact h2
+
 end NS.Phys
