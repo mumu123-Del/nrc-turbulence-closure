@@ -339,6 +339,114 @@ lemma coef_time_cont {F} (h : JS F) (p : K) :
   rw [max_eq_left hs]
   rfl
 
+/-- a smooth periodic field on `[0,∞) × ℝ³` which solves the momentum equation up to time `σ` -/
+structure IsSolUpto (ν : ℝ) (u0 : R3 → R3) (u : ℝ → R3 → R3) (P : ℝ → R3 → ℝ) (σ : ℝ) : Prop where
+  smooth_u : ContDiffOn ℝ ∞ (fun z : ℝ × R3 => u z.1 z.2) (Set.Ici 0 ×ˢ Set.univ)
+  smooth_P : ContDiffOn ℝ ∞ (fun z : ℝ × R3 => P z.1 z.2) (Set.Ici 0 ×ˢ Set.univ)
+  periodic_u : ∀ t, 0 ≤ t → ∀ x j, u t (x + Pi.single j (2 * Real.pi)) = u t x
+  periodic_P : ∀ t, 0 ≤ t → ∀ x j, P t (x + Pi.single j (2 * Real.pi)) = P t x
+  init : ∀ x, u 0 x = u0 x
+  divfree : ∀ t, 0 ≤ t → ∀ x, ∑ i, pd i (fun y => u t y i) x = 0
+  momentum : ∀ t, 0 ≤ t → t ≤ σ → ∀ x i,
+    derivWithin (fun s => u s x i) (Set.Ici 0) t + ∑ j, u t x j * pd j (fun y => u t y i) x
+      = ν * ∑ j, pd j (pd j (fun y => u t y i)) x - pd i (P t) x
+
+lemma IsSolution.upto {ν : ℝ} {u0 : R3 → R3} {u : ℝ → R3 → R3} {P : ℝ → R3 → ℝ}
+    (S : IsSolution ν u0 u P) (σ : ℝ) : IsSolUpto ν u0 u P σ :=
+  ⟨S.smooth_u, S.smooth_P, S.periodic_u, S.periodic_P, S.init, S.divfree,
+    fun t ht _ => S.momentum t ht⟩
+
+lemma IsSolUpto.boost {ν σ : ℝ} {v0 : R3 → R3} {v : ℝ → R3 → R3} {P : ℝ → R3 → ℝ}
+    (S : IsSolUpto ν v0 v P σ) (m : R3) :
+    IsSolUpto ν (fun x => m + v0 x) (fun t x => m + v t (x - t • m)) (fun t x => P t (x - t • m)) σ := by
+  set A : ℝ × R3 → ℝ × R3 := fun z => (z.1, z.2 - z.1 • m) with hA
+  have As : ContDiff ℝ ∞ A := contDiff_fst.prodMk (contDiff_snd.sub (contDiff_fst.smul contDiff_const))
+  have maps : Set.MapsTo A (Set.Ici 0 ×ˢ Set.univ) (Set.Ici 0 ×ˢ Set.univ) := fun z hz =>
+    ⟨hz.1, Set.mem_univ _⟩
+  have mem : ∀ t, 0 ≤ t → ∀ y : R3, ((t, y) : ℝ × R3) ∈ Set.Ici (0:ℝ) ×ˢ (Set.univ : Set R3) :=
+    fun t ht y => ⟨ht, Set.mem_univ _⟩
+  -- the spatial slices are smooth
+  have slice : ∀ t, 0 ≤ t → ∀ i, Differentiable ℝ fun y => v t y i := by
+    intro t ht i
+    have h : ContDiff ℝ ∞ fun y => v t y := by
+      rw [← contDiffOn_univ]
+      exact S.smooth_u.comp (contDiff_const.prodMk contDiff_id).contDiffOn fun y _ => mem t ht y
+    exact ((contDiff_pi.1 h) i).differentiable (by simp)
+  have pdv : ∀ t, 0 ≤ t → ∀ i j x,
+      pd j (fun y => m i + v t (y - t • m) i) x = pd j (fun y => v t y i) (x - t • m) := by
+    intro t _ i j x
+    unfold NS.pd
+    rw [fderiv_const_add, fderiv_comp_sub (𝕜 := ℝ) (f := fun w => v t w i) (x := x) (t • m)]
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · exact contDiffOn_const.add (S.smooth_u.comp As.contDiffOn maps)
+  · exact S.smooth_P.comp As.contDiffOn maps
+  · intro t ht x j
+    have : x + Pi.single j (2 * Real.pi) - t • m = (x - t • m) + Pi.single j (2 * Real.pi) := by abel
+    simp only [this, S.periodic_u t ht]
+  · intro t ht x j
+    have : x + Pi.single j (2 * Real.pi) - t • m = (x - t • m) + Pi.single j (2 * Real.pi) := by abel
+    simp only [this, S.periodic_P t ht]
+  · intro x
+    simp only [zero_smul, sub_zero, S.init]
+  · intro t ht x
+    simp only [Pi.add_apply, pdv t ht]
+    exact S.divfree t ht _
+  · intro t ht htσ x i
+    set y := x - t • m with hy
+    simp only [Pi.add_apply]
+    have pdd : ∀ j, pd j (pd j (fun z => m i + v t (z - t • m) i)) x
+        = pd j (pd j (fun z => v t z i)) y := by
+      intro j
+      have e : pd j (fun z => m i + v t (z - t • m) i)
+          = fun z => pd j (fun w => v t w i) (z - t • m) := funext fun z => pdv t ht i j z
+      rw [e]
+      unfold NS.pd
+      rw [fderiv_comp_sub (𝕜 := ℝ) (f := fun w => fderiv ℝ (fun w => v t w i) w (Pi.single j 1))
+        (x := x) (t • m)]
+    have gP : pd i (fun z => P t (z - t • m)) x = pd i (P t) y := by
+      unfold NS.pd
+      rw [fderiv_comp_sub (𝕜 := ℝ) (f := P t) (x := x) (t • m)]
+    simp only [pdv t ht, ← hy, pdd, gP]
+    -- the time derivative in the moving frame
+    set G : ℝ × R3 → ℝ := fun z => v z.1 z.2 i with hG
+    have Gs : ContDiffOn ℝ ∞ G (Set.Ici 0 ×ˢ Set.univ) := contDiffOn_pi.1 S.smooth_u i
+    have F : HasFDerivWithinAt G (fderivWithin ℝ G (Set.Ici 0 ×ˢ Set.univ) (t, y))
+        (Set.Ici 0 ×ˢ Set.univ) (t, y) :=
+      ((Gs.differentiableOn (by simp)) _ (mem t ht y)).hasFDerivWithinAt
+    set L := fderivWithin ℝ G (Set.Ici 0 ×ˢ Set.univ) (t, y) with hL
+    have uq := uniqueDiffOn_Ici (0:ℝ) t ht
+    have dt : derivWithin (fun s => v s y i) (Set.Ici 0) t = L (1, 0) := by
+      have g : HasDerivWithinAt (fun s : ℝ => (s, y)) ((1:ℝ), (0:R3)) (Set.Ici 0) t :=
+        (hasDerivWithinAt_id t _).prodMk (hasDerivWithinAt_const t _ y)
+      exact (F.comp_hasDerivWithinAt t g fun s hs => mem s hs y).derivWithin uq
+    have dm : derivWithin (fun s => m i + v s (x - s • m) i) (Set.Ici 0) t = L (1, -m) := by
+      have l : HasDerivWithinAt (fun s : ℝ => x - s • m) (-m) (Set.Ici 0) t := by
+        simpa using (((hasDerivAt_id t).smul_const m).const_sub x).hasDerivWithinAt
+      have g : HasDerivWithinAt (fun s : ℝ => (s, x - s • m)) ((1:ℝ), -m) (Set.Ici 0) t :=
+        (hasDerivWithinAt_id t _).prodMk l
+      have F' : HasFDerivWithinAt G L (Set.Ici 0 ×ˢ Set.univ) ((fun s : ℝ => (s, x - s • m)) t) := F
+      exact ((F'.comp_hasDerivWithinAt t g fun s hs => mem s hs _).const_add (m i)).derivWithin uq
+    have dsp : L (0, m) = ∑ j, m j * pd j (fun z => v t z i) y := by
+      have g : HasFDerivWithinAt (fun z : R3 => (t, z)) (ContinuousLinearMap.inr ℝ ℝ R3) Set.univ y :=
+        ((hasFDerivAt_const t y).prodMk (hasFDerivAt_id y)).hasFDerivWithinAt
+      have c := F.comp y g fun z _ => mem t ht z
+      rw [hasFDerivWithinAt_univ] at c
+      have c' : fderiv ℝ (fun z => v t z i) y = L.comp (ContinuousLinearMap.inr ℝ ℝ R3) := c.fderiv
+      have em : m = ∑ j, m j • (Pi.single j 1 : R3) := by
+        funext k; simp [Pi.single_apply]
+      have : L (0, m) = fderiv ℝ (fun z => v t z i) y m := by rw [c']; rfl
+      rw [this]
+      conv_lhs => arg 2; rw [em]
+      rw [map_sum]
+      exact sum_congr rfl fun j _ => by rw [map_smul]; rfl
+    have split : L (1, -m) = L (1, 0) - L (0, m) := by
+      rw [← map_sub]; congr 1; simp
+    have M := S.momentum t ht htσ y i
+    rw [dt] at M
+    rw [dm, split, dsp]
+    simp only [add_mul, sum_add_distrib]
+    linarith
+
 /-! ### the Fourier coefficients of a classical solution -/
 
 def Uc (u : ℝ → R3 → R3) (i : Fin 3) (z : ℝ × R3) : ℂ := (u z.1 z.2 i : ℂ)
@@ -350,13 +458,13 @@ lemma am_apply (u : ℝ → R3 → R3) (t : ℝ) (p : K) (i : Fin 3) :
     am u t p i = coef (fun x => Uc u i (t, x)) p := rfl
 
 section
-variable {ν : ℝ} {u0 : R3 → R3} {u : ℝ → R3 → R3} {P : ℝ → R3 → ℝ}
+variable {ν σ : ℝ} {u0 : R3 → R3} {u : ℝ → R3 → R3} {P : ℝ → R3 → ℝ}
 
-lemma IsSolution.jsU (S : IsSolution ν u0 u P) (i : Fin 3) : JS (Uc u i) :=
+lemma IsSolUpto.jsU (S : IsSolUpto ν u0 u P σ) (i : Fin 3) : JS (Uc u i) :=
   ⟨Complex.ofRealCLM.contDiff.comp_contDiffOn (contDiffOn_pi.1 S.smooth_u i),
     fun t ht x j => by simp only [Uc, S.periodic_u t ht]⟩
 
-lemma IsSolution.jsP (S : IsSolution ν u0 u P) : JS (Qc P) :=
+lemma IsSolUpto.jsP (S : IsSolUpto ν u0 u P σ) : JS (Qc P) :=
   ⟨Complex.ofRealCLM.contDiff.comp_contDiffOn S.smooth_P,
     fun t ht x j => by simp only [Qc, S.periodic_P t ht]⟩
 
@@ -368,19 +476,19 @@ lemma pd_ofReal (f : R3 → ℝ) (j : Fin 3) (x : R3) (hf : DifferentiableAt ℝ
   rw [h.fderiv]
   rfl
 
-lemma IsSolution.sliceR (S : IsSolution ν u0 u P) {t : ℝ} (ht : 0 ≤ t) (i : Fin 3) :
+lemma IsSolUpto.sliceR (S : IsSolUpto ν u0 u P σ) {t : ℝ} (ht : 0 ≤ t) (i : Fin 3) :
     ContDiff ℝ ∞ fun y => u t y i := by
   rw [← contDiffOn_univ]
   exact (contDiffOn_pi.1 S.smooth_u i).comp (contDiff_const.prodMk contDiff_id).contDiffOn
     fun y _ => ST_mem ht y
 
-lemma IsSolution.sliceP (S : IsSolution ν u0 u P) {t : ℝ} (ht : 0 ≤ t) :
+lemma IsSolUpto.sliceP (S : IsSolUpto ν u0 u P σ) {t : ℝ} (ht : 0 ≤ t) :
     ContDiff ℝ ∞ fun y => P t y := by
   rw [← contDiffOn_univ]
   exact S.smooth_P.comp (contDiff_const.prodMk contDiff_id).contDiffOn fun y _ => ST_mem ht y
 
 /-- the momentum equation, complexified and solved for `∂ₜ` -/
-lemma IsSolution.momentumC (S : IsSolution ν u0 u P) {t : ℝ} (ht : 0 ≤ t) (i : Fin 3) (x : R3) :
+lemma IsSolUpto.momentumC (S : IsSolUpto ν u0 u P σ) {t : ℝ} (ht : 0 ≤ t) (htσ : t ≤ σ) (i : Fin 3) (x : R3) :
     dT (Uc u i) (t, x) = (ν : ℂ) * (∑ j, pd j (pd j fun y => Uc u i (t, y)) x)
       - pd i (fun y => Qc P (t, y)) x
       - ∑ j, Uc u j (t, x) * pd j (fun y => Uc u i (t, y)) x := by
@@ -414,7 +522,7 @@ lemma IsSolution.momentumC (S : IsSolution ν u0 u P) {t : ℝ} (ht : 0 ≤ t) (
         ((derivWithin (fun s => u s x i) (Set.Ici 0) t : ℝ) : ℂ) (Set.Ici 0) t :=
       Complex.ofRealCLM.hasFDerivAt.comp_hasDerivWithinAt t dr.hasDerivWithinAt
     exact a.symm.trans (b.derivWithin uq)
-  have M := S.momentum t ht x i
+  have M := S.momentum t ht htσ x i
   have M' : derivWithin (fun s => u s x i) (Set.Ici 0) t
       = ν * (∑ j, pd j (pd j fun y => u t y i) x) - pd i (P t) x
         - ∑ j, u t x j * pd j (fun y => u t y i) x := by linarith
@@ -423,7 +531,7 @@ lemma IsSolution.momentumC (S : IsSolution ν u0 u P) {t : ℝ} (ht : 0 ≤ t) (
   push_cast
   rfl
 
-lemma IsSolution.div_coef (S : IsSolution ν u0 u P) {t : ℝ} (ht : 0 ≤ t) (p : K) :
+lemma IsSolUpto.div_coef (S : IsSolUpto ν u0 u P σ) {t : ℝ} (ht : 0 ≤ t) (p : K) :
     dot (wv p) (am u t p) = 0 := by
   have sp : ∀ i, SP fun x => Uc u i (t, x) := fun i => (S.jsU i).slice ht
   have z : (fun x => ∑ i, pd i (fun y => Uc u i (t, y)) x) = fun _ => (0:ℂ) * 0 := by
@@ -471,10 +579,10 @@ lemma Pr_ofR (k : R3) : Pr k (ofR k) = 0 := by
 lemma dot_PrL_sum (p : K) (a : V) : dot (wv p) a = 0 → Pr (wv p) a = a := Pr_of_dot
 
 section
-variable {ν : ℝ} {u0 : R3 → R3} {u : ℝ → R3 → R3} {P : ℝ → R3 → ℝ}
+variable {ν σ : ℝ} {u0 : R3 → R3} {u : ℝ → R3 → R3} {P : ℝ → R3 → ℝ}
 
 /-- the coefficient of `∂ₜu` is the right hand side of the mode equation -/
-lemma IsSolution.mode_rhs (S : IsSolution ν u0 u P) {t : ℝ} (ht : 0 ≤ t) (p : K)
+lemma IsSolUpto.mode_rhs (S : IsSolUpto ν u0 u P σ) {t : ℝ} (ht : 0 ≤ t) (htσ : t ≤ σ) (p : K)
     (b : V) (hb : ∀ i, b i = coef (fun x => dT (Uc u i) (t, x)) p)
     (hdiv : dot (wv p) b = 0) :
     b = -((ν * klen p ^ 2 : ℝ) • am u t p) - I • Ninf (am u t) p := by
@@ -538,7 +646,7 @@ lemma IsSolution.mode_rhs (S : IsSolution ν u0 u P) {t : ℝ} (ht : 0 ≤ t) (p
         (ν : ℂ) * (∑ j, pd j (pd j fun y => Uc u i (t, y)) x)
         - pd i (fun y => Qc P (t, y)) x
         - ∑ j, Uc u j (t, x) * pd j (fun y => Uc u i (t, y)) x :=
-      funext (S.momentumC ht i)
+      funext (S.momentumC ht htσ i)
     rw [hb, e, coef_sub (((SP.sum s2).cmul _).sub (sq.pd i)) (SP.sum s3),
       coef_sub ((SP.sum s2).cmul _) (sq.pd i), coef_cmul, coef_sum s2, coef_sum s3,
       coef_pd sq]
@@ -603,7 +711,7 @@ lemma IsSolution.mode_rhs (S : IsSolution ν u0 u P) {t : ℝ} (ht : 0 ≤ t) (p
   rw [key, ← ha, mul_comm (klen p ^ 2), neg_smul, Complex.coe_smul]
 
 /-- **Every classical solution satisfies the mode equations** (on every `[0,T]`). -/
-lemma IsSolution.mildOn (S : IsSolution ν u0 u P) (mean : am u 0 0 = 0) (T : ℝ) (T0 : 0 ≤ T) :
+lemma IsSolUpto.mildOn (S : IsSolUpto ν u0 u P σ) (mean : am u 0 0 = 0) (T : ℝ) (T0 : 0 ≤ T) (Tσ : T ≤ σ) :
     MildOn ν (am u 0) (am u) T := by
   set d : ℝ → K → V := fun t p => WithLp.toLp 2 fun i => coef (fun x => dT (Uc u i) (t, x)) p
     with hd
@@ -644,20 +752,22 @@ lemma IsSolution.mildOn (S : IsSolution ν u0 u P) (mean : am u 0 0 = 0) (T : �
     have D0 : HasDerivWithinAt (fun s => ∫ x in (0:ℝ)..s, L (d x p)) 0 (Set.Ici 0) t :=
       (hasDerivWithinAt_const t (Set.Ici (0:ℝ)) (0:ℂ)).congr z (z t ht)
     exact (uniqueDiffOn_Ici (0:ℝ) t ht).eq_deriv _ D D0
-  have rhs : ∀ t, 0 ≤ t → ∀ p, d t p
-      = -((ν * klen p ^ 2 : ℝ) • am u t p) - I • Ninf (am u t) p := fun t ht p =>
-    S.mode_rhs ht p (d t p) (fun i => rfl) (divd t ht p)
-  have eq : ∀ t, 0 ≤ t → ∀ p, am u t p = am u 0 p + ∫ s in (0:ℝ)..t,
+  have rhs : ∀ t, 0 ≤ t → t ≤ T → ∀ p, d t p
+      = -((ν * klen p ^ 2 : ℝ) • am u t p) - I • Ninf (am u t) p := fun t ht htT p =>
+    S.mode_rhs ht (htT.trans Tσ) p (d t p) (fun i => rfl) (divd t ht p)
+  have eq : ∀ t, 0 ≤ t → t ≤ T → ∀ p, am u t p = am u 0 p + ∫ s in (0:ℝ)..t,
       (-((ν * klen p ^ 2 : ℝ) • am u s p) - I • Ninf (am u s) p) := by
-    intro t ht p
+    intro t ht htT p
     rw [ftc t ht p]
     congr 1
     refine intervalIntegral.integral_congr fun s hs => ?_
-    exact rhs s (sub t ht hs) p
-  have zero : ∀ t, 0 ≤ t → am u t 0 = 0 := by
-    intro t ht
-    have z : ∀ s, 0 ≤ s → d s 0 = 0 := by
-      intro s hs
+    have hs' := hs
+    rw [Set.uIcc_of_le ht] at hs'
+    exact rhs s (sub t ht hs) (hs'.2.trans htT) p
+  have zero : ∀ t, 0 ≤ t → t ≤ T → am u t 0 = 0 := by
+    intro t ht htT
+    have z : ∀ s, 0 ≤ s → s ≤ T → d s 0 = 0 := by
+      intro s hs hsT
       have k0 : klen 0 = 0 := klen_zero
       have n0 : Ninf (am u s) 0 = 0 := by
         unfold Ninf
@@ -665,10 +775,13 @@ lemma IsSolution.mildOn (S : IsSolution ν u0 u P) (mean : am u 0 0 = 0) (T : �
           have w : wv (0:K) = 0 := by funext i; simp [wv]
           simp [term, w, dot]
         simp [this]
-      rw [rhs s hs 0, k0, n0]
+      rw [rhs s hs hsT 0, k0, n0]
       simp
     have i0 : (∫ s in (0:ℝ)..t, d s 0) = 0 := by
-      rw [intervalIntegral.integral_congr (g := fun _ => (0:V)) fun s hs => z s (sub t ht hs)]
+      rw [intervalIntegral.integral_congr (g := fun _ => (0:V)) fun s hs => by
+        have hs' := hs
+        rw [Set.uIcc_of_le ht] at hs'
+        exact z s (sub t ht hs) (hs'.2.trans htT)]
       simp
     rw [ftc t ht 0, mean, i0, add_zero]
   have dec : ∃ C, 0 ≤ C ∧ ∀ t ∈ Icc 0 T, ∀ p, ‖am u t p‖ * W p ≤ C * (W p ^ 6)⁻¹ := by
@@ -700,7 +813,7 @@ lemma IsSolution.mildOn (S : IsSolution ν u0 u P) (mean : am u 0 0 = 0) (T : �
       ∑ p ∈ Q, ‖am u t p‖ * klen p ≤ C * ∑' p : K, (W p ^ 6)⁻¹ := fun t ht Q =>
     (sum_le_sum fun p _ => (mul_le_mul_of_nonneg_left (kW p) (norm_nonneg _)).trans
       (hC t ht p)).trans (s6 Q)
-  refine ⟨fun p => rfl, ac, fun t ht _ => zero t ht, ?_, ?_, ?_, fun t ht _ p => eq t ht p⟩
+  refine ⟨fun p => rfl, ac, fun t ht htT => zero t ht htT, ?_, ?_, ?_, fun t ht htT p => eq t ht htT p⟩
   · refine ⟨C * (C * ∑' p : K, (W p ^ 6)⁻¹), fun t ht htT Q => ?_⟩
     have b : ∀ p, ‖am u t p‖ ^ 2 ≤ C * (C * (W p ^ 6)⁻¹) := fun p => by
       have h := n1 t ⟨ht, htT⟩ p
@@ -734,10 +847,10 @@ lemma coef_const (c : ℂ) : coef (fun _ => c) 0 = c := by
     simp [lift]
   simp only [h, integral_const, probReal_univ, one_smul]
 
-/-- **Uniqueness of classical solutions, data of any size** (period `2π`). -/
-theorem uniqueness_physical (ν : ℝ) (hν : 0 < ν) (u0 : R3 → R3) (u v : ℝ → R3 → R3)
-    (P Q : ℝ → R3 → ℝ) (S : IsSolution ν u0 u P) (S' : IsSolution ν u0 v Q) :
-    ∀ t, 0 ≤ t → u t = v t := by
+/-- uniqueness on a time window -/
+theorem uniqueness_upto (ν : ℝ) (hν : 0 < ν) (σ : ℝ) (u0 : R3 → R3) (u v : ℝ → R3 → R3)
+    (P Q : ℝ → R3 → ℝ) (S : IsSolUpto ν u0 u P σ) (S' : IsSolUpto ν u0 v Q σ) :
+    ∀ t, 0 ≤ t → t ≤ σ → u t = v t := by
   -- remove the mean velocity by a Galilean boost
   set m : R3 := fun i => (coef (fun x => (u0 x i : ℂ)) 0).re with hm
   have B := S.boost (-m)
@@ -753,7 +866,7 @@ theorem uniqueness_physical (ν : ℝ) (hν : 0 < ν) (u0 : R3 → R3) (u v : �
     rw [neg_zero] at this
     exact Complex.conj_eq_iff_re.1 this.symm
   have mean : ∀ {w : ℝ → R3 → R3} {R : ℝ → R3 → ℝ},
-      IsSolution ν (fun x => -m + u0 x) w R → am w 0 0 = 0 := by
+      IsSolUpto ν (fun x => -m + u0 x) w R σ → am w 0 0 = 0 := by
     intro w R H
     ext i
     have e : (fun x => Uc w i (0, x)) = fun x => (u0 x i : ℂ) - (m i : ℂ) := by
@@ -764,15 +877,15 @@ theorem uniqueness_physical (ν : ℝ) (hν : 0 < ν) (u0 : R3 → R3) (u v : �
     rw [am_apply, e, coef_sub (u00 i) c, coef_const, mr, sub_self]
     simp
   have same : ∀ {w : ℝ → R3 → R3} {R : ℝ → R3 → ℝ},
-      IsSolution ν (fun x => -m + u0 x) w R → am w 0 = uhat (fun x => -m + u0 x) := by
+      IsSolUpto ν (fun x => -m + u0 x) w R σ → am w 0 = uhat (fun x => -m + u0 x) := by
     intro w R H
     have e : w 0 = fun x => -m + u0 x := funext H.init
     unfold am; rw [e]
-  have key : ∀ t, 0 ≤ t →
+  have key : ∀ t, 0 ≤ t → t ≤ σ →
       (fun x => -m + u t (x - t • -m)) = fun x => -m + v t (x - t • -m) := by
-    intro t ht
-    have M1 := B.mildOn (mean B) t ht
-    have M2 := B'.mildOn (mean B') t ht
+    intro t ht htσ
+    have M1 := B.mildOn (mean B) t ht htσ
+    have M2 := B'.mildOn (mean B') t ht htσ
     rw [same B] at M1
     rw [same B'] at M2
     have U := uniqueness_on ν hν _ _ _ t ht M1 M2
@@ -787,11 +900,17 @@ theorem uniqueness_physical (ν : ℝ) (hν : 0 < ν) (u0 : R3 → R3) (u v : �
     rw [c] at h1
     have := h1.unique h2
     exact Complex.ofReal_injective this
-  intro t ht
+  intro t ht htσ
   funext x
-  have h := congrFun (key t ht) (x + t • -m)
+  have h := congrFun (key t ht htσ) (x + t • -m)
   simp only [add_sub_cancel_right] at h
   exact add_left_cancel h
+
+/-- **Uniqueness of classical solutions, data of any size** (period `2π`). -/
+theorem uniqueness_physical (ν : ℝ) (hν : 0 < ν) (u0 : R3 → R3) (u v : ℝ → R3 → R3)
+    (P Q : ℝ → R3 → ℝ) (S : IsSolution ν u0 u P) (S' : IsSolution ν u0 v Q) :
+    ∀ t, 0 ≤ t → u t = v t :=
+  fun t ht => uniqueness_upto ν hν t u0 u v P Q (S.upto t) (S'.upto t) t ht le_rfl
 
 /-- the pressure gradient is then determined as well -/
 theorem pressure_gradient_unique (ν : ℝ) (hν : 0 < ν) (u0 : R3 → R3) (u v : ℝ → R3 → R3)
