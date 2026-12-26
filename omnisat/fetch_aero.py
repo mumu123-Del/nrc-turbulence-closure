@@ -51,7 +51,7 @@ def valid(cycle, v):
     start = [int(x.split(":")[1]) for x in lines]
     out = []
     for var, sp, wl in WANT:
-        k = next(n for n, x in enumerate(lines) if x.split(":")[3] == var and sp in x and wl in x)
+        k = next(n for n, x in enumerate(lines) if x.split(":")[3] == var and sp.lower() in x.lower() and wl in x)
         end = start[k + 1] - 1 if k + 1 < len(start) else ""
         out.append(decode(get(url, headers={"Range": f"bytes={start[k]}-{end}"}).content))
     return np.stack(out, 1)

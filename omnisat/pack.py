@@ -18,6 +18,13 @@ PART = 45 * 1024 * 1024
 
 
 def quantise(a):
+    out = np.empty(a.shape, np.int16)
+    for i in range(len(a)):          # one sample at a time keeps memory low
+        out[i] = _quantise(a[i])
+    return out
+
+
+def _quantise(a):
     v = np.clip(a.astype(np.float32) * SCALE, -32000, 32000)
     return np.where(np.isfinite(v), np.round(v), -32768).astype(np.int16)
 
