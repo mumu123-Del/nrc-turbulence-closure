@@ -102,7 +102,7 @@ def finetune(D, variant, pretrained, seed, meta, y, tr, va, te, minutes):
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
     net = Head(variant, pretrained, meta.shape[1])
-    E = 6
+    E = 18
     steps = len(tr) // 64
     opt = torch.optim.AdamW(net.parameters(), 1e-3, weight_decay=0.05)
     sch = torch.optim.lr_scheduler.OneCycleLR(opt, 1e-3, total_steps=E * steps, pct_start=0.15)
