@@ -1,0 +1,23 @@
+# energy-method files, checked from scratch on Lean leanprover/lean4:v4.37.0 + Mathlib v4.37.0
+# files: NS/Box.lean NS/Calc.lean NS/Stab.lean NS/PhysEnergy.lean; no sorry/axiom/native_decide in them
+'NS.Phys.box_div' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.Phys.div_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.Phys.energy_ineq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.stability_L2' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NS.same_data_L2' depends on axioms: [propext, Classical.choice, Quot.sound]
+@NS.stability_L2 : ∀ {ν : ℝ},
+  0 ≤ ν →
+    ∀ {u0 v0 : NS.R3 → NS.R3} {u v : ℝ → NS.R3 → NS.R3} {P Q : ℝ → NS.R3 → ℝ},
+      NS.IsSolution1 ν u0 u P →
+        NS.IsSolution1 ν v0 v Q →
+          ∀ {T : ℝ},
+            0 < T →
+              ∃ K,
+                0 ≤ K ∧
+                  ∫ (x : NS.R3) in Set.Icc 0 1, ∑ i, (u T x i - v T x i) ^ 2 ≤
+                    Real.exp (2 * K * T) * ∫ (x : NS.R3) in Set.Icc 0 1, ∑ i, (u0 x i - v0 x i) ^ 2
+@NS.same_data_L2 : ∀ {ν : ℝ},
+  0 ≤ ν →
+    ∀ {u0 : NS.R3 → NS.R3} {u v : ℝ → NS.R3 → NS.R3} {P Q : ℝ → NS.R3 → ℝ},
+      NS.IsSolution1 ν u0 u P →
+        NS.IsSolution1 ν u0 v Q → ∀ {T : ℝ}, 0 < T → ∫ (x : NS.R3) in Set.Icc 0 1, ∑ i, (u T x i - v T x i) ^ 2 = 0

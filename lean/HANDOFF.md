@@ -8,6 +8,11 @@
 窗口唯一性、续延定理、能量等式、`global_iff_reaches_small`、`feffermanB1_iff`。
 **千禧年问题未解决**，`FeffermanB1` 仍只是 `Prop`，只证明了它与有限时间命题等价。
 
+
+**本轮（能量法）**：`Box.lean`、`Calc.lean`、`Stab.lean`、`PhysEnergy.lean`，见 [ENERGY.md](ENERGY.md)。
+结论 `NS.stability_L2`：任意两个周期 1 的经典解满足 `‖u(T)−v(T)‖² ≤ e^{2KT}‖u₀−v₀‖²`（K 只依赖 v、T）。
+这是“解若存在则连续依赖初值”，与存在性无关；物理空间唯一性已有傅里叶版（`PhysicalUnique.lean`），这里是独立的第二条路线。
+
 ## 复现环境
 ```sh
 curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
@@ -34,10 +39,14 @@ export PATH=$HOME/.elan/bin:$PATH && cd lean && ./verify.sh
 - 含 `Complex.exp` 的 `ec`、含 `sqrt` 的 `klen` 参与合一会让 `whnf` 超时：抽象成通用引理，或
   `attribute [local irreducible]`，并给 `summable_mul_of_summable_norm` 等显式传 `f g`。
 - `open Set Finset` 同开时 `Ici`、`univ` 有歧义；`prod_le_prod` 的带非负假设版本叫 `prod_le_prod₀`。
+- 能量法文件的坑：`DifferentiableWithinAt.add/mul` 给出 `f + g` 形式而不是 `fun q => f q + g q`，`rw` 对不上；
+  用 `Calc.lean` 里的 `dAdd/dSub/dMul/dCmul`。`Fin.succ 0` 会被 simp 化成 `1`：用 `Ds_eq/Dt_eq` 而不是 `simp [Ds]`。
+  `(3 : WithTop ℕ∞) ≤ ∞` 用 `WithTop.coe_le_coe.2 le_top`（`exact_mod_cast` 不行）。`ContDiffOn.const_mul` 不存在，用
+  `contDiffOn_const.mul`。有限和的连续性叫 `continuousOn_finsetSum`。单文件迭代：先
+  `lake env lean NS/X.lean -o .lake/build/lib/lean/NS/X.olean` 生成依赖的 olean，再编下一个文件。
 
 ## 并行会话（合并时注意）
 同一分支上另一会话用能量法独立做了周期 1 的 `L²` 稳定性（`Box.lean`、`Calc.lean`、`Stab.lean`、
 `PhysEnergy.lean`，命名空间 `NS.Phys`）。本会话复核（提交 5542dcf）：`lake build NS.PhysEnergy` 通过，
-`NS.stability_L2`、`NS.same_data_L2` 只依赖三条标准公理。这些文件尚未被 `NS.lean` 导入，
-`verify.log` 不覆盖它们。它与 `uniqueness_physical` 可互为交叉验证；下一轮应合并进 `NS.lean` 与 `Check.lean`，
-不要重复做第三遍。
+`NS.stability_L2`、`NS.same_data_L2` 只依赖三条标准公理。这些文件现已被 `NS.lean` 导入、`Check.lean` 检查，日志见 `verify_energy.log`（`verify.log` 仍是旧的，下次完整
+`./verify.sh` 时一并刷新）。它与 `uniqueness_physical` 可互为交叉验证，不要重复做第三遍。

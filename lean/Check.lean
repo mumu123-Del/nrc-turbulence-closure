@@ -36,3 +36,9 @@ import NS
 #check @NS.continuation
 #check @NS.global_iff_reaches_small
 #check @NS.feffermanB1_iff
+#print axioms NS.Phys.box_div
+#print axioms NS.Phys.div_le
+#print axioms NS.Phys.energy_ineq
+#print axioms NS.stability_L2
+#print axioms NS.same_data_L2
+#check @NS.stability_L2

@@ -5,3 +5,7 @@ import NS.PhysicalUnique
 import NS.Continuation
 import NS.Energy
 import NS.ClayReduction
+import NS.Box
+import NS.Calc
+import NS.Stab
+import NS.PhysEnergy

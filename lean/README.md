@@ -120,3 +120,7 @@ u_p(t) = u₀_p + ∫₀ᵗ(−ν|p|²u_p − i N_p(u)) ds，N_p(u) = Σ_q (p·u
 ```
 
 `gen_kernel.py` 由 `kernel_head.lean`、`kernel_tail.lean` 生成 `NS/Kernel.lean`；脚本只挑系数，正确性由 Lean 检查。
+
+## 能量法稳定性（物理空间）
+
+`NS.stability_L2`：两个经典周期解的 L² 距离按 `e^{KT}` 增长，证明用箱上周期散度定理 + 逐点加权能量不等式，不用傅里叶。见 [ENERGY.md](ENERGY.md)。仍未触及大初值的存在性。
